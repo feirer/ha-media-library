@@ -31,7 +31,7 @@ class TmdbClient:
         self._limit = asyncio.Semaphore(4)
 
     async def _get(self, path: str, **params: Any) -> dict[str, Any]:
-        query = {"api_key": self._api_key, "language": "de-AT", **params}
+        query = {"api_key": self._api_key, "language": "de-DE", **params}
         try:
             async with self._session.get(f"{TMDB_API_BASE}{path}", params=query, timeout=_TIMEOUT) as response:
                 response.raise_for_status()
@@ -90,6 +90,10 @@ class TmdbClient:
         """Return titles TMDB recommends for a title."""
         data = await self._get_cached(f"/{media_type}/{tmdb_id}/recommendations")
         return [{"media_type": media_type, **item} for item in data.get("results", [])]
+
+    async def async_person(self, person_id: int) -> dict[str, Any]:
+        """Return a person with all their roles."""
+        return await self._get_cached(f"/person/{person_id}", append_to_response="combined_credits,translations")
 
     async def async_collection(self, collection_id: int) -> dict[str, Any]:
         """Return all films in a TMDB collection, e.g. a trilogy."""

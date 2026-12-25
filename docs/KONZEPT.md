@@ -23,6 +23,7 @@ Diese Punkte sind Empfehlungen, denen nicht widersprochen wurde:
 |---|---|
 | `/media-library` | Heute Abend |
 | `/media-library/discover` | Entdecken mit Filtern |
+| `/media-library/person/…` | Person mit Infos, Filmen und Serien |
 | `/media-library/library` | Merkliste, Gesehen, Besitz |
 | `/media-library/search` | Suche |
 | `/media-library/movie/ID`, `/media-library/tv/ID` | Titelseite |

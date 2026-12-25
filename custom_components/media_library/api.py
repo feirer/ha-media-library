@@ -30,6 +30,8 @@ _CHANGES = vol.Schema(
 _ROW_LENGTH = 20
 _SUGGESTIONS = 12
 _NEW_DAYS = 120
+# TMDB genres "News" and "Talk": guest appearances would bury the actual roles.
+_GUEST_GENRES = {10763, 10767}
 
 
 def _entry_data(hass: HomeAssistant) -> dict[str, Any]:
@@ -370,6 +372,9 @@ class MediaLibraryItemView(_View):
         result.update({
             "tagline": details.get("tagline"),
             "cast": [{"id": person["id"], "name": person["name"], "character": person.get("character"), "profile_path": person.get("profile_path")} for person in details.get("credits", {}).get("cast", [])[:12]],
+            "makers": [person["name"] for person in details.get("created_by") or [
+                person for person in details.get("credits", {}).get("crew", []) if person.get("job") == "Director"
+            ]],
             "collection": collection,
             "seasons": [
                 {"number": season["season_number"], "name": season.get("name"), "episodes": season.get("episode_count"), "date": season.get("air_date")}
@@ -394,6 +399,37 @@ class MediaLibraryItemView(_View):
         return self.json(await store.async_save_item(_user_id(request), media_type, item_id, changes))
 
 
+class MediaLibraryPersonView(_View):
+    """A person with their films and series, best known first."""
+
+    url = r"/api/media_library/person/{person_id:\d+}"
+    name = "api:media_library:person"
+
+    async def get(self, request: web.Request, person_id: str) -> web.Response:
+        try:
+            person = await self.tmdb(request).async_person(int(person_id))
+        except TmdbError as err:
+            raise web.HTTPBadGateway(text=str(err)) from err
+        # A title appears once per role, so keep one of each.
+        titles = {
+            (credit["media_type"], credit["id"]): credit
+            for credit in person.get("combined_credits", {}).get("cast", [])
+            if not _GUEST_GENRES.intersection(credit.get("genre_ids") or [])
+        }
+        english = next(
+            (t["data"].get("biography") for t in person.get("translations", {}).get("translations", [])
+             if t.get("iso_639_1") == "en"),
+            None,
+        )
+        return self.json({
+            **{key: person.get(key) for key in ("id", "name", "profile_path", "birthday", "deathday", "place_of_birth")},
+            "biography": person.get("biography") or english or "",
+            "titles": self.summaries(
+                request, sorted(titles.values(), key=lambda t: t.get("vote_count") or 0, reverse=True)
+            ),
+        })
+
+
 class MediaLibraryItemsView(_View):
     """List the current user's locally stored titles."""
 
@@ -416,6 +452,7 @@ def async_register_views(hass: HomeAssistant) -> None:
         MediaLibraryHomeView,
         MediaLibraryItemView,
         MediaLibraryItemsView,
+        MediaLibraryPersonView,
     ):
         hass.http.register_view(view)
     hass.data[DOMAIN]["_views_registered"] = True

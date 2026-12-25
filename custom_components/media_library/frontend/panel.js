@@ -3,6 +3,7 @@ import { styles } from './styles.js';
 import { discoverView, loadDiscover, newDiscover } from './discover.js';
 import { homeView } from './home.js';
 import { libraryView } from './library.js';
+import { loadPerson, personView } from './person.js';
 import { searchView } from './search.js';
 import { titleView } from './title.js';
 import { icon, keyOf } from './parts.js';
@@ -156,6 +157,7 @@ class MediaLibraryPanel extends LitElement {
     if (!view) this.load('home', 'home');
     else if (view === 'library') this.load('items', 'items');
     else if (view === 'discover') { if (!this.discover.items) loadDiscover(this); }
+    else if (view === 'person' && /^\d+$/.test(id)) loadPerson(this);
     else if ((view === 'movie' || view === 'tv') && /^\d+$/.test(id)) this.load(this.path, `item/${view}/${id}`).then(() => {
       const item = this.store[`/${view}/${id}`].value;
       if (item) this.annotate([...item.related, ...(item.collection?.parts || [])]);
@@ -176,13 +178,13 @@ class MediaLibraryPanel extends LitElement {
   render() {
     if (!this.hass) return nothing;
     const [view = '', id] = this.path.split('/').filter(Boolean);
-    const isTitle = view === 'movie' || view === 'tv';
-    const views = { '': homeView, discover: discoverView, library: libraryView, search: searchView, movie: titleView, tv: titleView };
+    const isDetail = ['movie', 'tv', 'person'].includes(view);
+    const views = { '': homeView, discover: discoverView, library: libraryView, search: searchView, movie: titleView, tv: titleView, person: personView };
     const tab = (name, label) => html`<a href="${BASE}${name && `/${name}`}" aria-current=${view === name ? 'page' : nothing}>${label}</a>`;
     return html`<div class="app" @click=${this._click} @keydown=${e => { if (e.key === 'Escape') this._closeMenus(); }}>
       <header>
-        ${isTitle ? html`<button class="round" aria-label="Zurück" @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
-        ${!isTitle && (this.narrow || this.hass.dockedSidebar === 'always_hidden')
+        ${isDetail ? html`<button class="round" aria-label="Zurück" @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
+        ${!isDetail && (this.narrow || this.hass.dockedSidebar === 'always_hidden')
           ? html`<button class="round" aria-label="Menü" @click=${() => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true }))}>${icon('menu')}</button>` : nothing}
         <nav aria-label="Film & Serien">${tab('', 'Heute Abend')}${tab('discover', 'Entdecken')}${tab('library', 'Bibliothek')}</nav>
         <a class="round" href="${BASE}/search" aria-label="Suche" aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>

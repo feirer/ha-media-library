@@ -154,10 +154,13 @@ async def test_series_details_for_the_title_page(hass, hass_client, aioclient_mo
         ]},
         "watch/providers": _on("Netflix Standard with Ads", "Unknown"),
         "similar": {"results": [{"id": 2, "name": "Andere"}]},
+        "created_by": [{"id": 1, "name": "Erfinderin"}],
+        "credits": {"crew": [{"name": "Regisseur", "job": "Director"}]},
     })
     item = await (await (await hass_client()).get("/api/media_library/item/tv/1")).json()
     assert [season["number"] for season in item["seasons"]] == [1]
     assert item["trailer"] == "german"
+    assert item["makers"] == ["Erfinderin"]
     assert item["services"] == ["Netflix"]
     assert [(i["id"], i["media_type"]) for i in item["related"]] == [(2, "tv")]
 
@@ -283,3 +286,25 @@ async def test_tvs_default_to_webos_players_named_by_area(hass, hass_client, aio
     config = await (await (await hass_client()).get("/api/media_library/config")).json()
     assert config["tvs"] == [{"entity_id": tv.entity_id, "name": "Schlafzimmer"}]
     assert config["genres"] == {"movie": [], "tv": []}
+
+
+async def test_person_lists_each_title_once_without_talk_shows(hass, hass_client, aioclient_mock):
+    await _setup(hass)
+    client = await hass_client()
+    await client.post("/api/media_library/item/movie/1", json={"watched": True})
+    film = {"id": 1, "media_type": "movie", "title": "Film", "vote_count": 10}
+    aioclient_mock.get(f"{API}/person/5", json={
+        "id": 5, "name": "Person", "biography": "", "birthday": "1980-01-01",
+        "translations": {"translations": [{"iso_639_1": "en", "data": {"biography": "Actor."}}]},
+        "combined_credits": {"cast": [
+            film, {**film, "character": "Zwilling"},
+            {"id": 1, "media_type": "tv", "name": "Serie", "vote_count": 90},
+            {"id": 2, "media_type": "tv", "name": "Talk", "vote_count": 999, "genre_ids": [10767]},
+        ]},
+    })
+    person = await (await client.get("/api/media_library/person/5")).json()
+    assert person["biography"] == "Actor."
+    assert [(t["media_type"], t["title"], t["flags"]["watched"]) for t in person["titles"]] == [
+        ("tv", "Serie", False), ("movie", "Film", True),
+    ]
+    assert (await client.get("/api/media_library/person/abc")).status == 404

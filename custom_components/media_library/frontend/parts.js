@@ -33,6 +33,17 @@ export function poster(app, item, note) {
   </a>`;
 }
 
+export const longDate = date => new Date(date).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Readable text with its key facts beside it; long text starts shortened. */
+export function about(app, entry, text, details) {
+  const long = text.length > 400;
+  return html`<div class="about">
+    <div><p id="about" class="prose ${long && !entry.open ? 'clamp' : ''}">${text.trim().replace(/\s*\n\s*/g, '\n\n')}</p>
+      ${long ? html`<button class="link" aria-expanded=${entry.open ? 'true' : 'false'} aria-controls="about" @click=${() => { entry.open = !entry.open; app.requestUpdate(); }}>${entry.open ? 'Weniger' : 'Mehr lesen'}${icon(entry.open ? 'chevron-up' : 'chevron-down')}</button>` : nothing}</div>
+    <dl>${details.filter(([, value]) => value).map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl></div>`;
+}
+
 export const grid = (app, items, note) => html`<div class="grid">${items.map(item => poster(app, item, note?.(item)))}</div>`;
 
 function scrollRow(event, direction) {

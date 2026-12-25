@@ -14,6 +14,9 @@ from homeassistant.helpers.selector import (
     EntitySelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .const import (
@@ -48,7 +51,10 @@ class MediaLibraryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(title="Media Library", data=user_input)
 
         schema = vol.Schema(
-            {vol.Required(CONF_TMDB_API_KEY): str, vol.Optional(CONF_REGION, default=DEFAULT_REGION): CountrySelector()}
+            {
+                vol.Required(CONF_TMDB_API_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                vol.Optional(CONF_REGION, default=DEFAULT_REGION): CountrySelector(),
+            }
         )
         return self.async_show_form(step_id="user", data_schema=schema)
 
