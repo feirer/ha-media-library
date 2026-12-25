@@ -8,20 +8,28 @@ Private Home Assistant integration for discovering films and series through TMDB
 - Austrian availability for Netflix, Prime Video and Disney+
 - Details, cast, collections/trilogies, seasons and recommendations
 - Per-user watchlist, watched state and ownership (`Blu-ray`, `digital purchase`, ...)
-- Later: a Fluvy-styled custom card and app-start buttons for living-room and bedroom TVs
+- Own sidebar page ("Film & Serien") for desktop, tablet and phone, using Fluvy's colours when the theme is active
+- Starting a streaming app on an LG webOS TV, only through an explicit click
 
 TMDB is used only for catalogue metadata and provider availability. Personal ownership and list state remain local to Home Assistant.
 
-## Setup (coming next)
+## Setup
 
 1. Obtain a personal TMDB **v3 API key** from <https://www.themoviedb.org/settings/api>.
-2. Install this repository as a HACS custom integration.
+2. Install this repository as a HACS custom integration, or copy `custom_components/media_library` into your `custom_components` folder, then restart Home Assistant.
 3. Add **Media Library** in *Settings → Devices & services* and enter the key there.
+4. Open the integration's options to choose region, streaming services and TVs. The room names on the buttons come from the areas of the TVs.
 
 The API key is stored by Home Assistant in its configuration entry, never in this repository.
 
-## Delivery plan
+## Tests
 
-1. Backend: TMDB search/detail/provider client and local list storage
-2. UI: Fluvy-styled search, detail and collection views
-3. Playback: provider-app buttons for LG living room and bedroom TVs
+```bash
+pip install -r requirements_test.txt
+python -m pytest
+node --test tests/*.mjs
+```
+
+## Plan
+
+The concept and the remaining steps (small dashboard card, TV mode) are in [docs/KONZEPT.md](docs/KONZEPT.md) (German).

@@ -1,6 +1,6 @@
 # Konzept Media Library
 
-Stand: 26.12.2026. Beschlossen, aber bis auf Schritt 1 noch nicht umgesetzt.
+Stand: 26.12.2026. Schritte 1 bis 6 sind umgesetzt, 7 und 8 noch offen.
 
 ## Entscheidungen
 
@@ -23,6 +23,7 @@ Diese Punkte sind Empfehlungen, denen nicht widersprochen wurde:
 |---|---|
 | `/media-library` | Heute Abend |
 | `/media-library/discover` | Entdecken mit Filtern |
+| `/media-library/person/…` | Person mit Infos, Filmen und Serien |
 | `/media-library/library` | Merkliste, Gesehen, Besitz |
 | `/media-library/search` | Suche |
 | `/media-library/movie/ID`, `/media-library/tv/ID` | Titelseite |

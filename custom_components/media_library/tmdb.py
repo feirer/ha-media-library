@@ -1,39 +1,67 @@
-"""Small async TMDB client; presentation stays in the future card layer."""
+"""Small async TMDB client; presentation stays in the frontend."""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from time import monotonic
 from typing import Any
 
-from aiohttp import ClientResponseError
+from aiohttp import ClientError, ClientResponseError, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import TMDB_API_BASE
 
-_BASICS_TTL = 24 * 60 * 60
+_CACHE_TTL = 24 * 60 * 60
+_CACHE_SIZE = 1000
+_TIMEOUT = ClientTimeout(total=15)
 
 
 class TmdbClient:
     """Read catalogue data and JustWatch-sourced provider availability from TMDB."""
 
-    def __init__(self, hass: HomeAssistant, *, api_key: str, region: str) -> None:
+    def __init__(self, hass: HomeAssistant, *, api_key: str, region: str, services: list[str]) -> None:
         self._session = async_get_clientsession(hass)
         self._api_key = api_key
         self.region = region.upper()
-        self._basics: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
+        self.services = services
+        self._cache: dict[tuple[Any, ...], tuple[float, Any]] = {}
         # TMDB allows roughly 40 requests per second; a large library would exceed that at once.
-        self._basics_limit = asyncio.Semaphore(4)
+        self._limit = asyncio.Semaphore(4)
 
     async def _get(self, path: str, **params: Any) -> dict[str, Any]:
-        query = {"api_key": self._api_key, "language": "de-AT", **params}
-        async with self._session.get(f"{TMDB_API_BASE}{path}", params=query) as response:
-            try:
+        query = {"api_key": self._api_key, "language": "de-DE", **params}
+        try:
+            async with self._session.get(f"{TMDB_API_BASE}{path}", params=query, timeout=_TIMEOUT) as response:
                 response.raise_for_status()
-            except ClientResponseError as err:
-                raise TmdbError(f"TMDB request failed ({err.status})") from err
-            return await response.json()
+                return await response.json()
+        except ClientResponseError as err:
+            raise TmdbError(f"TMDB request failed ({err.status})") from err
+        except (ClientError, TimeoutError) as err:
+            raise TmdbError("TMDB is not reachable") from err
+
+    async def _cached(self, key: tuple[Any, ...], fetch: Callable[[], Awaitable[Any]]) -> Any:
+        """Return a value fetched within the last day; failures are not kept."""
+        async with self._limit:
+            hit = self._cache.get(key)
+            if hit and monotonic() - hit[0] < _CACHE_TTL:
+                return hit[1]
+            value = await fetch()
+            if len(self._cache) >= _CACHE_SIZE:
+                # shortcut: drops everything at the limit, evict single entries if that is ever noticeable
+                self._cache.clear()
+            self._cache[key] = (monotonic(), value)
+            return value
+
+    async def _get_cached(self, path: str, **params: Any) -> dict[str, Any]:
+        return await self._cached((path, *sorted(params.items())), lambda: self._get(path, **params))
+
+    def service_names(self, providers: dict[str, Any]) -> list[str]:
+        """Return the user's services that stream a title, given its regional provider data."""
+        names = [provider["provider_name"] for provider in providers.get("flatrate", [])]
+        # Prefix match, because plans with ads are listed as "Netflix Standard with Ads" and the like.
+        return [service for service in self.services if any(name.startswith(service) for name in names)]
 
     async def async_search(self, query: str, *, page: int = 1) -> list[dict[str, Any]]:
         """Search movies and TV series together; excludes people/results without media."""
@@ -41,32 +69,112 @@ class TmdbClient:
         return [item for item in data.get("results", []) if item.get("media_type") in {"movie", "tv"}]
 
     async def async_details(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
-        """Return detail, cast, related titles and regional provider data in one request."""
-        if media_type not in {"movie", "tv"}:
-            raise ValueError(f"Unsupported media type: {media_type}")
+        """Return detail, cast, trailers, related titles and regional provider data in one request."""
         return await self._get(
             f"/{media_type}/{tmdb_id}",
-            append_to_response="credits,recommendations,similar,watch/providers",
+            append_to_response="credits,recommendations,similar,videos,watch/providers",
+            include_video_language="de,en",
         )
 
     async def async_basics(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
-        """Return title, poster and date for lists, cached for a day."""
-        key = (media_type, tmdb_id)
-        async with self._basics_limit:
-            cached = self._basics.get(key)
-            if cached and monotonic() - cached[0] < _BASICS_TTL:
-                return cached[1]
-            data = await self._get(f"/{media_type}/{tmdb_id}")
-            self._basics[key] = (monotonic(), data)
-            return data
+        """Return what lists need, including the user's services, cached for a day."""
+
+        async def fetch() -> dict[str, Any]:
+            data = await self._get(f"/{media_type}/{tmdb_id}", append_to_response="watch/providers")
+            providers = data.pop("watch/providers", {}).get("results", {}).get(self.region, {})
+            return {**data, "media_type": media_type, "services": self.service_names(providers), "watch_link": providers.get("link")}
+
+        return await self._cached(("basics", media_type, tmdb_id), fetch)
+
+    async def async_recommendations(self, media_type: str, tmdb_id: int) -> list[dict[str, Any]]:
+        """Return titles TMDB recommends for a title."""
+        data = await self._get_cached(f"/{media_type}/{tmdb_id}/recommendations")
+        return [{"media_type": media_type, **item} for item in data.get("results", [])]
+
+    async def async_person(self, person_id: int) -> dict[str, Any]:
+        """Return a person with all their roles."""
+        return await self._get_cached(f"/person/{person_id}", append_to_response="combined_credits,translations")
 
     async def async_collection(self, collection_id: int) -> dict[str, Any]:
         """Return all films in a TMDB collection, e.g. a trilogy."""
-        return await self._get(f"/collection/{collection_id}")
+        return await self._get_cached(f"/collection/{collection_id}")
 
-    async def async_person(self, person_id: int) -> dict[str, Any]:
-        """Return biography and combined film/series credits for a person."""
-        return await self._get(f"/person/{person_id}", append_to_response="combined_credits")
+    async def async_genres(self, media_type: str) -> dict[str, int]:
+        """Return genre ids by name; films and series use different genres."""
+        data = await self._get_cached(f"/genre/{media_type}/list")
+        return {genre["name"]: genre["id"] for genre in data.get("genres", [])}
+
+    async def _provider_ids(self, media_type: str, service: str) -> str:
+        """Look up a service's ids, because TMDB uses different ones per region."""
+        data = await self._get_cached(f"/watch/providers/{media_type}", watch_region=self.region)
+        return "|".join(
+            str(provider["provider_id"])
+            for provider in data.get("results", [])
+            if provider["provider_name"].startswith(service)
+        )
+
+    async def async_discover(
+        self,
+        media_types: list[str],
+        services: list[str],
+        *,
+        genre: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        min_rating: float | None = None,
+        sort: str = "popular",
+        page: int = 1,
+    ) -> dict[str, Any]:
+        """Return titles of the given services, each tagged with the services that carry it."""
+
+        async def one(media_type: str, service: str) -> tuple[str, str, dict[str, Any]]:
+            date_field = "primary_release_date" if media_type == "movie" else "first_air_date"
+            params: dict[str, Any] = {
+                "page": page,
+                "include_adult": "false",
+                "watch_region": self.region,
+                "with_watch_monetization_types": "flatrate",
+                "sort_by": {
+                    "popular": "popularity.desc",
+                    "rating": "vote_average.desc",
+                    "newest": f"{date_field}.desc",
+                }[sort],
+            }
+            if genre:
+                genre_id = (await self.async_genres(media_type)).get(genre)
+                if genre_id is None:
+                    return media_type, service, {}
+                params["with_genres"] = genre_id
+            if not (provider_ids := await self._provider_ids(media_type, service)):
+                return media_type, service, {}
+            params["with_watch_providers"] = provider_ids
+            if date_from:
+                params[f"{date_field}.gte"] = date_from
+            if date_to:
+                params[f"{date_field}.lte"] = date_to
+            if min_rating:
+                params["vote_average.gte"] = min_rating
+            if min_rating or sort != "popular":
+                # Otherwise a single 10/10 vote leads the list.
+                params["vote_count.gte"] = 200 if sort == "rating" else 20
+            return media_type, service, await self._get_cached(f"/discover/{media_type}", **params)
+
+        # One request per service, because TMDB does not say which service a result came from.
+        pages = await asyncio.gather(*(one(m, s) for m in media_types for s in services))
+        titles: dict[tuple[str, int], dict[str, Any]] = {}
+        for media_type, service, data in pages:
+            for item in data.get("results", []):
+                title = titles.setdefault((media_type, item["id"]), {**item, "media_type": media_type, "services": []})
+                title["services"].append(service)
+        sort_key = {
+            "popular": lambda t: t.get("popularity") or 0,
+            "rating": lambda t: t.get("vote_average") or 0,
+            "newest": lambda t: t.get("release_date") or t.get("first_air_date") or "",
+        }[sort]
+        return {
+            "results": sorted(titles.values(), key=sort_key, reverse=True),
+            "more": any(data.get("total_pages", 0) > page for _, _, data in pages),
+        }
 
 
 class TmdbError(RuntimeError):

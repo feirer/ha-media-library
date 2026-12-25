@@ -7,19 +7,53 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 
 _STORAGE_VERSION = 1
+# Minor bump only, so an older version of the integration can still read the file.
+_STORAGE_MINOR_VERSION = 2
 _STORAGE_KEY = f"{DOMAIN}.library"
 _EMPTY: dict[str, Any] = {"users": {}}
+_FLAGS: dict[str, Any] = {
+    "watchlist": False,
+    "watchlist_at": None,
+    "watched": False,
+    "watched_at": None,
+    "ownership": [],
+    "ownership_at": None,
+    "seasons": [],
+}
+
+
+def empty_flags() -> dict[str, Any]:
+    """Return the flags of a title nobody touched yet."""
+    return deepcopy(_FLAGS)
+
+
+class _MigratingStore(Store[dict[str, Any]]):
+    """Store that upgrades files written by earlier versions."""
+
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Turn the single ownership label into a list and add the new fields."""
+        if old_minor_version < 2:
+            for items in old_data.get("users", {}).values():
+                for key, item in items.items():
+                    ownership = item.get("ownership")
+                    items[key] = {**empty_flags(), **item, "ownership": [ownership] if ownership else []}
+        return old_data
 
 
 class LibraryStore:
     """Persist personal flags locally; catalogue metadata is always fetched from TMDB."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        self._store = Store[dict[str, Any]](hass, _STORAGE_VERSION, _STORAGE_KEY)
+        self._store = _MigratingStore(
+            hass, _STORAGE_VERSION, _STORAGE_KEY, minor_version=_STORAGE_MINOR_VERSION
+        )
         self._data: dict[str, Any] = deepcopy(_EMPTY)
 
     async def async_load(self) -> None:
@@ -38,28 +72,15 @@ class LibraryStore:
         return [deepcopy(item) for item in self._data["users"].get(user_id, {}).values()]
 
     async def async_save_item(
-        self,
-        user_id: str,
-        media_type: str,
-        tmdb_id: int,
-        *,
-        watchlist: bool | None = None,
-        watched: bool | None = None,
-        ownership: str | None = None,
-        set_ownership: bool = False,
+        self, user_id: str, media_type: str, tmdb_id: int, changes: dict[str, Any]
     ) -> dict[str, Any]:
-        """Upsert local flags. Ownership is a free label, e.g. blu_ray or amazon_digital."""
+        """Apply validated changes to one title and remember when each flag was set."""
         key = f"{media_type}:{tmdb_id}"
         user_items = self._data["users"].setdefault(user_id, {})
-        item = user_items.setdefault(
-            key,
-            {"media_type": media_type, "tmdb_id": tmdb_id, "watchlist": False, "watched": False, "ownership": None},
-        )
-        if watchlist is not None:
-            item["watchlist"] = watchlist
-        if watched is not None:
-            item["watched"] = watched
-        if set_ownership:
-            item["ownership"] = ownership
+        item = user_items.setdefault(key, {"media_type": media_type, "tmdb_id": tmdb_id, **empty_flags()})
+        for field in ("watchlist", "watched", "ownership"):
+            if field in changes and bool(changes[field]) != bool(item[field]):
+                item[f"{field}_at"] = dt_util.utcnow().isoformat() if changes[field] else None
+        item.update(changes)
         await self._store.async_save(self._data)
         return deepcopy(item)

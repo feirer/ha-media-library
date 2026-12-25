@@ -4,7 +4,25 @@
       "user": {
         "title": "Media Library",
         "description": "Gib einen persönlichen TMDB-v3-API-Key ein. Er wird nur von Home Assistant gespeichert.",
-        "data": {"tmdb_api_key": "TMDB API-Key", "region": "Ländercode"}
+        "data": {
+          "tmdb_api_key": "TMDB API-Key",
+          "region": "Ländercode"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Media Library",
+        "data": {
+          "region": "Land",
+          "services": "Streaming-Dienste",
+          "tvs": "Fernseher"
+        },
+        "data_description": {
+          "tvs": "Leer lassen, um alle LG-webOS-Fernseher zu verwenden. Die Räume kommen aus den Bereichen in Home Assistant."
+        }
       }
     }
   }
