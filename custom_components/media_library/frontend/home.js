@@ -1,0 +1,35 @@
+import { html, nothing } from './lit.js';
+import { facts, failed, hrefOf, icon, keyOf, message, posterRow, stage, waiting, watchButtons } from './parts.js';
+
+const CHOICE_KEY = 'media-library-tonight';
+
+/** Today's title; only "Anderer Vorschlag" changes it, also after a reload. */
+export function pick(suggestions, date, saved) {
+  if (saved?.date !== date) return suggestions[0];
+  return suggestions.find(item => keyOf(item) === saved.key) || suggestions[0];
+}
+
+const savedChoice = () => { try { return JSON.parse(localStorage.getItem(CHOICE_KEY)); } catch { return null; } };
+
+export function homeView(app) {
+  const { value: home, error } = app.store.home || {};
+  if (!home) return error ? failed(() => app.load('home', 'home')) : waiting();
+  const open = item => !app.flagsOf(item).watched;
+  const suggestions = home.suggestions.filter(open);
+  const tonight = pick(suggestions, home.date, savedChoice());
+  const next = () => {
+    const item = suggestions[(suggestions.indexOf(tonight) + 1) % suggestions.length];
+    localStorage.setItem(CHOICE_KEY, JSON.stringify({ date: home.date, key: keyOf(item) }));
+    app.requestUpdate();
+  };
+  const rows = home.rows
+    .map(row => ({ ...row, items: row.items.filter(item => open(item) && (row.id !== 'watchlist' || app.flagsOf(item).watchlist)) }))
+    .filter(row => row.items.length);
+  if (!tonight && !rows.length) return message('Noch keine Vorschläge. Suche einen Titel und merke ihn dir.');
+  return html`${tonight ? stage(tonight, html`<div class="words">
+      <p class="eyebrow">${home.from_watchlist ? 'Von deiner Merkliste' : 'Beliebt bei deinen Diensten'}</p>
+      <h1>${tonight.title}</h1><p class="facts">${facts(tonight)}</p>
+      <div class="actions">${watchButtons(app, tonight)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}Details</a>
+        ${suggestions.length > 1 ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}Anderer Vorschlag</button>` : nothing}</div></div>`) : nothing}
+    ${rows.map(row => posterRow(app, row.title, row.items))}`;
+}

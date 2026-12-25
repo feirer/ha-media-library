@@ -7,6 +7,7 @@ globalThis.window = {};
 globalThis.customElements = { define: (_tag, element) => { Card = element; } };
 await import('../custom_components/media_library/frontend/media-library-card.js');
 
+const owned = { ownership: ['blu_ray'] };
 const title = (id, flags) => ({ id, media_type: 'movie', flags });
 
 function card(view, reply) {
@@ -31,4 +32,11 @@ test('changing a title in the search keeps the search results open', async () =>
   const el = card('all', { watchlist: true });
   await el._flag(el._results[0], { watchlist: true });
   assert.deepEqual(el.shown, [9, 1]);
+});
+
+test('the collection lists only owned titles', () => {
+  const el = card('owned', {});
+  el._saved = [title(1, owned), title(2, { ownership: [] })];
+  el._showView();
+  assert.deepEqual(el.shown, [1]);
 });
