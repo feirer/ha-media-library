@@ -1,11 +1,13 @@
 {
   "domain": "media_library",
   "name": "Media Library",
-  "codeowners": ["@feirer"],
+  "codeowners": [
+    "@feirer"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/feirer/ha-media-library",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.1.1"
 }
