@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Media Library",
+        "description": "Enter a personal TMDB v3 API key. It is stored only by Home Assistant.",
+        "data": {"tmdb_api_key": "TMDB API key", "region": "Country code"}
+      }
+    }
+  }
+}
