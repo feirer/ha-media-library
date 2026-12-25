@@ -46,6 +46,7 @@ class LibraryStore:
         watchlist: bool | None = None,
         watched: bool | None = None,
         ownership: str | None = None,
+        set_ownership: bool = False,
     ) -> dict[str, Any]:
         """Upsert local flags. Ownership is a free label, e.g. blu_ray or amazon_digital."""
         key = f"{media_type}:{tmdb_id}"
@@ -58,7 +59,7 @@ class LibraryStore:
             item["watchlist"] = watchlist
         if watched is not None:
             item["watched"] = watched
-        if ownership is not None:
+        if set_ownership:
             item["ownership"] = ownership
         await self._store.async_save(self._data)
         return deepcopy(item)

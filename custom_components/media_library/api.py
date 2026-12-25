@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from aiohttp import web
@@ -118,6 +119,7 @@ class MediaLibraryItemView(HomeAssistantView):
         flags = await _entry_data(request.app["hass"])["library_store"].async_save_item(
             _user_id(request), media_type, item_id,
             watchlist=body.get("watchlist"), watched=body.get("watched"), ownership=ownership,
+            set_ownership="ownership" in body,
         )
         return self.json(flags)
 
@@ -130,7 +132,20 @@ class MediaLibraryItemsView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request) -> web.Response:
-        items = _entry_data(request.app["hass"])["library_store"].get_items(_user_id(request))
+        data = _entry_data(request.app["hass"])
+        saved_items = data["library_store"].get_items(_user_id(request))
+
+        async def hydrate(saved: dict[str, Any]) -> dict[str, Any]:
+            try:
+                details = await data["tmdb"].async_details(saved["media_type"], saved["tmdb_id"])
+            except (TmdbError, ValueError):
+                return {
+                    "id": saved["tmdb_id"], "media_type": saved["media_type"],
+                    "title": "Nicht verfügbar", "flags": saved,
+                }
+            return _summary(details, saved)
+
+        items = await asyncio.gather(*(hydrate(item) for item in saved_items))
         return self.json({"items": items})
 
 
