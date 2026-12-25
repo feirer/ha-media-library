@@ -12,11 +12,11 @@ class MediaLibraryCard extends HTMLElement {
     this.querySelector('#go').onclick = () => this._search();
     this.querySelector('#query').addEventListener('keydown', e => { if (e.key === 'Enter') this._search(); });
     this.querySelector('#all').onclick = () => this._show(this._results || []);
-    this.querySelector('#watch').onclick = () => this._show((this._saved || []).filter(i => i.watchlist));
-    this.querySelector('#owned').onclick = () => this._show((this._saved || []).filter(i => i.ownership));
+    this.querySelector('#watch').onclick = async () => { await this._loadSaved(); this._show((this._saved || []).filter(i => i.flags?.watchlist)); };
+    this.querySelector('#owned').onclick = async () => { await this._loadSaved(); this._show((this._saved || []).filter(i => i.flags?.ownership)); };
   }
   async _api(method, path, body) { return this._hass.callApi(method, path, body); }
-  async _loadSaved() { if (!this._hass) return; this._loaded=true; try { this._saved=(await this._api('GET','media_library/items')).items || []; } catch(e) { this._saved=[]; } }
+  async _loadSaved() { if (!this._hass) return []; this._loaded=true; try { this._saved=(await this._api('GET','media_library/items')).items || []; } catch(e) { this._saved=[]; } return this._saved; }
   async _search() { const q=this.querySelector('#query').value.trim(); if(q.length<2) { this._status('Bitte mindestens zwei Zeichen eingeben.'); return; } this._status('Suche läuft …'); try { this._results=(await this._api('GET',`media_library/search?q=${encodeURIComponent(q)}`)).results || []; this._show(this._results); } catch(e) { this._status('Suche fehlgeschlagen – TMDB-Key oder Verbindung prüfen.'); } }
   _status(text) { const el=this.querySelector('#status'); if(el) el.textContent=text; }
   _show(items) { const target=this.querySelector('#results'); if(!target) return; this._status(items.length ? `${items.length} Treffer` : 'Keine Treffer'); target.innerHTML=items.map(x=>`<article data-type="${x.media_type}" data-id="${x.id}"><img src="${x.poster_path ? 'https://image.tmdb.org/t/p/w342'+x.poster_path : ''}" alt=""><div><b>${this._esc(x.title)}</b><small>${x.media_type==='tv'?'Serie':'Film'} · ${(x.date||'').slice(0,4)} · ★ ${(x.vote_average||0).toFixed(1)}</small><p>${this._esc(x.overview||'')}</p><button class="ml-button watch">${x.flags?.watchlist?'Von Merkliste entfernen':'Merken'}</button><button class="ml-button bluray">${x.flags?.ownership==='blu_ray'?'Blu-ray ✓':'Blu-ray'}</button></div></article>`).join(''); target.querySelectorAll('article').forEach(el=>{ const item=items.find(x=>String(x.id)===el.dataset.id && x.media_type===el.dataset.type); el.querySelector('.watch').onclick=()=>this._flag(item,{watchlist:!item.flags?.watchlist}); el.querySelector('.bluray').onclick=()=>this._flag(item,{ownership:item.flags?.ownership==='blu_ray'?null:'blu_ray'}); }); }
