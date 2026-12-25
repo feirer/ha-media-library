@@ -95,7 +95,7 @@ class MediaLibraryItemView(HomeAssistantView):
         result = _summary(details, flags)
         result.update({
             "genres": [genre["name"] for genre in details.get("genres", [])],
-            "runtime": details.get("runtime") or details.get("episode_run_time", [None])[0],
+            "runtime": details.get("runtime") or next(iter(details.get("episode_run_time") or []), None),
             "tagline": details.get("tagline"),
             "cast": [{"id": person["id"], "name": person["name"], "character": person.get("character"), "profile_path": person.get("profile_path")} for person in details.get("credits", {}).get("cast", [])[:12]],
             "collection": details.get("belongs_to_collection"),
@@ -137,8 +137,8 @@ class MediaLibraryItemsView(HomeAssistantView):
 
         async def hydrate(saved: dict[str, Any]) -> dict[str, Any]:
             try:
-                details = await data["tmdb"].async_details(saved["media_type"], saved["tmdb_id"])
-            except (TmdbError, ValueError):
+                details = await data["tmdb"].async_basics(saved["media_type"], saved["tmdb_id"])
+            except TmdbError:
                 return {
                     "id": saved["tmdb_id"], "media_type": saved["media_type"],
                     "title": "Nicht verfügbar", "flags": saved,

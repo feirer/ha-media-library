@@ -5,8 +5,9 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.selector import CountrySelector
 
-from .const import CONF_TMDB_API_KEY, DEFAULT_REGION, DOMAIN
+from .const import CONF_REGION, CONF_TMDB_API_KEY, DEFAULT_REGION, DOMAIN
 
 
 class MediaLibraryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -24,6 +25,6 @@ class MediaLibraryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(title="Media Library", data=user_input)
 
         schema = vol.Schema(
-            {vol.Required(CONF_TMDB_API_KEY): str, vol.Optional("region", default=DEFAULT_REGION): str}
+            {vol.Required(CONF_TMDB_API_KEY): str, vol.Optional(CONF_REGION, default=DEFAULT_REGION): CountrySelector()}
         )
         return self.async_show_form(step_id="user", data_schema=schema)

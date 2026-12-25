@@ -22,15 +22,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "tmdb": TmdbClient(
             hass,
             api_key=entry.data[CONF_TMDB_API_KEY],
-            region=entry.options.get(CONF_REGION, DEFAULT_REGION),
+            region=entry.data.get(CONF_REGION, DEFAULT_REGION),
         ),
         "library_store": library_store,
     }
+    # Routes outlive the entry; registering the card twice makes a reload fail.
+    if not hass.data[DOMAIN].get("_views_registered"):
+        card_path = Path(__file__).parent / "frontend" / "media-library-card.js"
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig("/media_library/media-library-card.js", str(card_path), cache_headers=False)]
+        )
     async_register_views(hass)
-    card_path = Path(__file__).parent / "frontend" / "media-library-card.js"
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig("/media_library/media-library-card.js", str(card_path), cache_headers=False)]
-    )
     return True
 
 
