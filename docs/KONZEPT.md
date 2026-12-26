@@ -115,6 +115,7 @@ Technik: Lit als mitgelieferte Datei, ohne Build-Schritt. Farben, Radien und Abs
 8. **TV-Modus** unter `/film-serien/screen`, oder immer für den TV-Benutzer aus den Einstellungen. Apps startet Home Assistant über „Android TV Remote“. Auf einem echten Google-TV-Gerät noch zu testen.
 9. **Einstellungen und Englisch:** alle Dienste des Landes, App-Namen, Gruppen, zweite Sprache.
 10. **Filmabend, neue Staffeln, Assistenten:** Knopf startet App und Szene, Meldung bei neuen Staffeln, Aktionen zum Suchen und Merken, Tipps auf der Startseite.
+11. **Logo:** Popcornbecher, selbst gezeichnet. `logo.svg` für große, `icon.svg` für kleine Größen, einfarbig in der Seitenleiste.
 
 Bewusst weggelassen: gemeinsame Listen mehrerer Benutzer, Episoden, Wake-on-LAN fürs Schlafzimmer,
 eine Suche nach Netflix-Nummern.

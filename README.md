@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/feirer/ha-media-library/main/custom_components/media_library/brand/logo%402x.png" alt="Popcorn logo" width="128">
+
 # HA Media Library
 
 Home Assistant integration for discovering films and series through TMDB, tracking personal libraries and watchlists, and launching streaming apps on selected TVs.

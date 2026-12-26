@@ -99,3 +99,12 @@ test('German profiles get German, all others English', () => {
   assert.deepEqual([t('{0} öffnen', 'Netflix'), facts(item)], ['Open Netflix', 'Movie · ★\u00a08.0']);
   setLanguage('de');
 });
+
+test('the symbol in the sidebar exists', async () => {
+  globalThis.window = globalThis;
+  globalThis.customElements = { whenDefined: () => new Promise(() => {}) };
+  await import(`${base}loader.js`);
+  const python = readFileSync(new URL('../custom_components/media_library/__init__.py', import.meta.url), 'utf8');
+  const [, set, name] = python.match(/sidebar_icon="([^:]+):([^"]+)"/);
+  assert.match((await window.customIcons[set].getIcon(name)).path, /^M/);
+});

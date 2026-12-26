@@ -87,10 +87,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         webcomponent_name="media-library-panel",
         # Home Assistant has one name for all users, so it follows the language of the titles.
         sidebar_title="Film & Serien" if language == "de" else "Movies & Series",
-        sidebar_icon="mdi:movie-open-outline",
+        sidebar_icon="media-library:popcorn",
         module_url=f"{static_url}/panel.js",
     )
-    # The card is available on every dashboard without adding a resource by hand.
+    # Loaded on every page: the symbol for the sidebar, and the card without adding a resource by hand.
     card_url = f"{static_url}/loader.js"
     frontend.add_extra_js_url(hass, card_url)
     entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, card_url))
