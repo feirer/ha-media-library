@@ -6,6 +6,7 @@ globalThis.document = { createTreeWalker: () => ({}), createComment: () => ({}) 
 const base = '../custom_components/media_library/frontend/';
 const { discoverQuery, newDiscover, periods } = await import(`${base}discover.js`);
 const { pick, tonightOf } = await import(`${base}home.js`);
+const { nextBox } = await import(`${base}remote.js`);
 const { select } = await import(`${base}library.js`);
 const { age, lifeFacts, selectTitles } = await import(`${base}person.js`);
 const { airedSeasons } = await import(`${base}parts.js`);
@@ -66,4 +67,16 @@ test('a person\'s titles can be filtered and sorted without losing the original 
   assert.deepEqual(ids({ sort: 'newest' }), [3, 1, 2]);
   assert.deepEqual(ids({ type: 'movie' }), [1, 3]);
   assert.deepEqual(ids({}), [1, 2, 3]);
+});
+
+test('arrow keys stay in the line sideways and reach the nearest line up and down', () => {
+  const box = (name, left, top, width = 100, height = 150) => ({ name, left, top, right: left + width, bottom: top + height });
+  const boxes = [
+    box('tab', 0, 0, 80, 44), box('play', 20, 200, 160, 44), box('details', 190, 200, 120, 44),
+    box('a1', 0, 300), box('a2', 110, 300), box('a3', 1300, 300), box('b1', 0, 500), box('b2', 110, 500),
+  ];
+  const go = (name, key) => nextBox(key, boxes.find(b => b.name === name), boxes)?.name;
+  assert.deepEqual([go('play', 'ArrowRight'), go('play', 'ArrowDown'), go('details', 'ArrowDown')], ['details', 'a1', 'a2']);
+  assert.deepEqual([go('a2', 'ArrowRight'), go('a3', 'ArrowRight'), go('a1', 'ArrowLeft')], ['a3', undefined, undefined]);
+  assert.deepEqual([go('b2', 'ArrowUp'), go('a2', 'ArrowUp'), go('play', 'ArrowUp'), go('tab', 'ArrowUp')], ['a2', 'play', 'tab', undefined]);
 });

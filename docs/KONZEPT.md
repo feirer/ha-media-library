@@ -96,6 +96,7 @@ Technik: Lit als mitgelieferte Datei, ohne Build-Schritt. Farben, Radien und Abs
 ## Bekannte Grenzen
 
 - Der LG-Browser taugt nicht als TV-Modus: webOS 3.x hat Chromium 38, webOS 5.x Chromium 68. Home Assistant verlangt mindestens Chrome 67.
+- Im TV-Modus fehlen die Auswahllisten für Genre, Jahr, Bewertung und Sortierung sowie der Besitz.
 - Einzelne Titel öffnen ist nur für Netflix auf Google TV dokumentiert und braucht die Netflix-Nummer des Titels.
 - Kein „Weiterschauen“: Die Dienste geben den Fortschritt nicht weiter.
 - „Neu bei Netflix“ geht nicht, nur „Neu erschienen, bei deinen Diensten“.
@@ -109,7 +110,7 @@ Technik: Lit als mitgelieferte Datei, ohne Build-Schritt. Farben, Radien und Abs
 5. **Heute Abend und Bibliothek.**
 6. **Entdecken und Suche.**
 7. **Kleine Karte für „Fluvy · Zuhause“:** der Vorschlag für heute Abend. Sie ersetzt die alte Karte.
-8. **TV-Modus,** erst nach dem Test mit Google TV im Wohnzimmer.
+8. **TV-Modus** unter `/film-serien/screen`, oder immer für den TV-Benutzer aus den Einstellungen. Apps startet Home Assistant über „Android TV Remote“. Auf einem echten Google-TV-Gerät noch zu testen.
 
 Bewusst weggelassen: gemeinsame Listen mehrerer Benutzer, Episoden, Wake-on-LAN fürs Schlafzimmer,
 eine Suche nach Netflix-Nummern.

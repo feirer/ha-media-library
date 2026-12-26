@@ -11,7 +11,8 @@ Home Assistant integration for discovering films and series through TMDB, tracki
 - Own sidebar page ("Film & Serien") for desktop, tablet and phone, using Fluvy's colours when the theme is active
 - A small dashboard card with tonight's suggestion
 - A daily notification when a title on your watchlist starts streaming on one of your services
-- Starting a streaming app on an LG webOS TV, only through an explicit click
+- Starting a streaming app on an LG webOS TV or an Android TV / Google TV device, only through an explicit click
+- TV mode for a remote control
 
 TMDB is used only for catalogue metadata and provider availability. Personal ownership and list state remain local to Home Assistant.
 
@@ -33,6 +34,15 @@ type: custom:media-library-card
 ```
 
 On *Fluvy · Home*, open **Customise** and add it under your own cards.
+
+## TV mode
+
+`/film-serien/screen` shows the same page for a TV: large, without the sidebar, and operated with the arrow keys, OK and Back of a remote. It has not been tested on a real Google TV device yet.
+
+1. Set up *Android TV Remote* in Home Assistant for the device. It is used to open the apps and trailers.
+2. Create a separate Home Assistant user for the TV, without administrator rights.
+3. In the integration's options choose this user for the TV mode, and whose library it shows. This user then always gets the TV mode.
+4. Sign in as this user in the Home Assistant app on the TV and open **Film & Serien** once. From then on it is the first page this user sees, unless another default dashboard was chosen in the profile.
 
 ## Notifications
 
@@ -64,4 +74,4 @@ node --test tests/*.mjs
 
 ## Plan
 
-The concept and the remaining step (TV mode) are described in [docs/KONZEPT.md](docs/KONZEPT.md) (German).
+The concept is described in [docs/KONZEPT.md](docs/KONZEPT.md) (German).

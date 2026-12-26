@@ -5,9 +5,13 @@ import { discoverView, loadDiscover, newDiscover } from './discover.js';
 import { homeView } from './home.js';
 import { libraryView } from './library.js';
 import { loadPerson, personView } from './person.js';
+import { nextBox } from './remote.js';
 import { searchView } from './search.js';
 import { titleView } from './title.js';
 import { BASE, icon } from './parts.js';
+
+const SCREEN = '/screen';
+const EDITS_TEXT = ['ArrowLeft', 'ArrowRight', 'Backspace'];
 
 class MediaLibraryPanel extends MediaLibraryApp {
   static properties = { narrow: { type: Boolean }, route: { attribute: false } };
@@ -18,10 +22,88 @@ class MediaLibraryPanel extends MediaLibraryApp {
   library = { type: 'all', streamable: false, sort: 'added' };
   trailer = null;
   _scroll = new Map();
+  // Position of the focused element by page, for the way back in TV mode.
+  _focus = new Map();
 
-  get path() { return (this.route?.path || '').replace(/\/$/, ''); }
+  get _route() { return (this.route?.path || '').replace(/\/$/, ''); }
+  get _screenPath() { return this._route === SCREEN || this._route.startsWith(`${SCREEN}/`); }
+  get path() { return this._screenPath ? this._route.slice(SCREEN.length) : this._route; }
+
+  // --- TV mode: the same pages, operated with a remote ---
+  get screen() { return this._screenPath || !!this.config.tv_user; }
+  // shortcut: with several Android TV devices this is always the first, add a choice if a second one is used.
+  get target() {
+    const { tvs } = this.config;
+    return this.screen ? tvs.find(tv => tv.platform === 'androidtv_remote') || tvs[0] || null : super.target;
+  }
+  playTrailer(id) {
+    if (this.screen) this.launch({ app: 'YouTube', link: `https://www.youtube.com/watch?v=${id}` }, this.target);
+    else { this.trailer = id; this.requestUpdate(); }
+  }
+  async start() {
+    await super.start();
+    if (!this.config.tv_user) return;
+    // Home Assistant's settings do not offer this page as the first one, so the TV's user gets it here.
+    const data = { key: 'core' };
+    const { value } = await this.hass.callWS({ type: 'frontend/get_user_data', ...data });
+    if (!value?.default_panel) this.hass.callWS({ type: 'frontend/set_user_data', ...data, value: { ...value, default_panel: BASE.slice(1) } });
+  }
+  connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener('keydown', this._remote);
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('keydown', this._remote);
+    this._kiosk(false);
+  }
+  /** Hide the sidebar of Home Assistant. */
+  _kiosk(enable) {
+    if (enable === !!this._kioskOn) return;
+    this._kioskOn = enable;
+    window.dispatchEvent(new CustomEvent('hass-kiosk-mode', { detail: { enable } }));
+  }
+  _reachable(area) {
+    return [...this.renderRoot.querySelectorAll(`${area} :is(a[href], button:not([disabled]), input:not([disabled]))`)].filter(el => el.getClientRects().length);
+  }
+  _remote = event => {
+    if (!this.screen || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Leave keys alone that belong to a dialog of Home Assistant.
+    if (!event.composedPath().includes(this) && event.composedPath()[0] !== document.body) return;
+    const { key } = event;
+    const current = this._focused;
+    if (current?.type === 'search' && EDITS_TEXT.includes(key)) return;
+    if (key === 'Enter' && current?.type === 'checkbox') current.click();
+    else if (['Escape', 'Backspace', 'GoBack', 'BrowserBack'].includes(key)) { if (this.path) this.back(); }
+    else if (key.startsWith('Arrow')) {
+      const elements = [...this._reachable('header'), ...this._reachable('main')];
+      const boxes = elements.map(el => el.getBoundingClientRect());
+      const next = current ? elements[boxes.indexOf(nextBox(key, boxes[elements.indexOf(current)] || current.getBoundingClientRect(), boxes))] : this._reachable('main')[0];
+      next?.focus({ preventScroll: true });
+      next?.scrollIntoView({ block: 'center', inline: 'center', behavior: event.repeat ? 'auto' : 'smooth' });
+    } else return;
+    event.preventDefault();
+  };
+  // The page itself has the focus until it is known that this is the TV.
+  get _focused() {
+    const element = this.renderRoot.activeElement;
+    return element?.localName === 'main' ? null : element;
+  }
+  _placeFocus() {
+    if (!this._place && this._focused) return;
+    const elements = this._reachable('main');
+    // While loading there is nothing to focus; the next update tries again.
+    if (!elements.length) return;
+    this._place = false;
+    const element = elements[this._focus.get(this._path)] || elements[0];
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 
   // --- navigation ---
+  go(href) {
+    super.go(this._screenPath ? href.replace(BASE, BASE + SCREEN) : href);
+  }
   back() {
     // Opened directly, there is no page of ours to go back to.
     if (this._moved) history.back(); else this.go(BASE);
@@ -43,6 +125,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
   willUpdate(changed) {
     if (!this.hass || (!changed.has('route') && this._entered)) return;
     if (this._entered && this._path === this.path) return;
+    if (this._entered && this.screen) this._focus.set(this._path, this._reachable('main').indexOf(this.renderRoot.activeElement));
     if (this._entered) { this._scroll.set(this._path, this._scroller.scrollTop); this._moved = true; }
     this._entered = this._restore = true;
     this._path = this.path;
@@ -59,12 +142,15 @@ class MediaLibraryPanel extends MediaLibraryApp {
   }
 
   updated() {
+    this._kiosk(this.screen);
     if (this._restore) {
       this._restore = false;
       this._scroller.scrollTop = this._scroll.get(this._path) || 0;
-      const focus = this.renderRoot.querySelector('[data-focus]') || this.renderRoot.querySelector('main');
-      focus?.focus({ preventScroll: true });
+      this._place = this.screen;
+      const focus = !this.screen && (this.renderRoot.querySelector('[data-focus]') || this.renderRoot.querySelector('main'));
+      if (focus) focus.focus({ preventScroll: true });
     }
+    if (this.screen) this._placeFocus();
     const trailer = this.renderRoot.querySelector('#trailer');
     if (trailer && !trailer.open) trailer.showModal();
   }
@@ -75,13 +161,15 @@ class MediaLibraryPanel extends MediaLibraryApp {
     const isDetail = ['movie', 'tv', 'person'].includes(view);
     const views = { '': homeView, discover: discoverView, library: libraryView, search: searchView, movie: titleView, tv: titleView, person: personView };
     const tab = (name, label) => html`<a href="${BASE}${name && `/${name}`}" aria-current=${view === name ? 'page' : nothing}>${label}</a>`;
-    return html`<div class="app" @click=${this._click} @keydown=${e => { if (e.key === 'Escape') this._closeMenus(); }}>
+    return html`<div class="app ${this.screen ? 'tv' : ''}" @click=${this._click} @keydown=${e => { if (e.key === 'Escape') this._closeMenus(); }}>
       <header>
-        ${isDetail ? html`<button class="round" aria-label="Zurück" @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
-        ${!isDetail && (this.narrow || this.hass.dockedSidebar === 'always_hidden')
+        ${isDetail && !this.screen ? html`<button class="round" aria-label="Zurück" @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
+        ${!isDetail && !this.screen && (this.narrow || this.hass.dockedSidebar === 'always_hidden')
           ? html`<button class="round" aria-label="Menü" @click=${() => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true }))}>${icon('menu')}</button>` : nothing}
-        <nav aria-label="Film & Serien">${tab('', 'Heute Abend')}${tab('discover', 'Entdecken')}${tab('library', 'Bibliothek')}</nav>
-        <a class="round" href="${BASE}/search" aria-label="Suche" aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>
+        <nav aria-label="Film & Serien">${this.screen
+          ? html`${tab('', 'Heute Abend')}${tab('library', 'Merkliste')}${tab('discover', 'Entdecken')}${tab('search', 'Suche')}`
+          : html`${tab('', 'Heute Abend')}${tab('discover', 'Entdecken')}${tab('library', 'Bibliothek')}`}</nav>
+        ${this.screen ? nothing : html`<a class="round" href="${BASE}/search" aria-label="Suche" aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>`}
       </header>
       <main tabindex="-1">${(views[view] || homeView)(this, view, id)}</main>
       <footer><a href="https://www.themoviedb.org" target="_blank" rel="noopener"><img src="/media_library/tmdb.svg" alt="TMDB"></a>

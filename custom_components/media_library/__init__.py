@@ -19,6 +19,8 @@ from .const import (
     CONF_REGION,
     CONF_SERVICES,
     CONF_TMDB_API_KEY,
+    CONF_TV_LIBRARY,
+    CONF_TV_USER,
     CONF_TVS,
     DEFAULT_REGION,
     DOMAIN,
@@ -44,6 +46,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "tmdb": tmdb,
         "tvs": settings.get(CONF_TVS, []),
+        "tv_user": settings.get(CONF_TV_USER),
+        "tv_library": settings.get(CONF_TV_LIBRARY),
         "library_store": library_store,
     }
     # The version is part of the path, so browsers never mix files of two versions.

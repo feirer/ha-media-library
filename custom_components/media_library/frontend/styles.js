@@ -11,7 +11,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(26px,3.4cqw,42px);line-height:1.15;font-weig
 a{color:inherit;text-decoration:none}button,input,select{font:inherit;color:inherit}ha-icon{--mdc-icon-size:20px;display:inline-flex;flex:none}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}main:focus{outline:none}
 .hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.app{container-type:inline-size;max-width:1720px;margin:0 auto;padding:0 clamp(16px,2.5vw,32px) 24px;--n:3;--gap:12px}
+.app{container-type:inline-size;max-width:1720px;margin:0 auto;min-height:100vh;min-height:calc(100dvh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px));display:flex;flex-direction:column;padding:0 clamp(16px,2.5vw,32px) 24px;--n:3;--gap:12px}
 header{position:sticky;top:var(--safe-area-inset-top,0px);z-index:3;display:flex;align-items:center;gap:8px;min-height:64px;background:var(--page)}
 header nav{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 header nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;color:var(--soft);font-weight:500;white-space:nowrap;border-bottom:2px solid transparent}
@@ -70,7 +70,7 @@ dl,dd{margin:0}dl{display:grid;gap:14px}dt{color:var(--soft);font-size:13px}dd{l
 .searchbox{display:flex;align-items:center;gap:12px;padding:0 18px;border-radius:28px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}.searchbox:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
 .searchbox input{flex:1;min-width:0;height:56px;border:0;background:none;font-size:18px;outline:none}
 .message{display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 16px;text-align:center;color:var(--soft)}
-footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:40px;color:var(--soft);font-size:12px}footer>a{display:flex;align-items:center;min-height:44px}footer img{display:block;height:12px}footer p{flex:1 1 280px}footer p a{text-decoration:underline}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:auto;padding-top:40px;color:var(--soft);font-size:12px}footer>a{display:flex;align-items:center;min-height:44px}footer img{display:block;height:12px}footer p{flex:1 1 280px}footer p a{text-decoration:underline}
 .slim{display:none;align-self:flex-start}
 dialog{border:0;padding:0;color:var(--text);background:var(--card)}dialog::backdrop{background:rgb(0 0 0/.6)}
 .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:24px 24px 0 0}.sheet>div{display:grid;gap:20px;padding:24px 20px calc(20px + env(safe-area-inset-bottom))}.sheet .filters{gap:12px}.sheet .chip{background-color:var(--inset)}.sheet .chip[aria-pressed=true]{background:var(--accent)}.sheet form{display:grid}
@@ -80,4 +80,12 @@ dialog{border:0;padding:0;color:var(--text);background:var(--card)}dialog::backd
 @container(min-width:1300px){.app>*{--n:8}}
 @container(max-width:849px){.wide{display:none}.slim{display:inline-flex}.about{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
 @container(max-width:599px){.onstage{gap:16px;flex-direction:column;align-items:flex-start}header nav a{padding:0 8px}.list label{flex-wrap:wrap;padding:8px}.list .sub{margin-left:32px;width:100%;text-align:left}}
+/* TV mode: room for overscan, one clear frame, nothing that needs a pointer. */
+.app.tv{padding:16px 48px 27px;font-size:16px}.app.tv>*{--n:6;--gap:16px}
+.tv header{position:static}.tv header nav a{font-size:18px;padding:0 16px}
+.tv :is(select,.segments,.menu,.arrow,.slim){display:none}.tv .wide{display:block}
+.tv .prose.clamp{-webkit-line-clamp:3}.tv footer a{pointer-events:none}
+.tv .row{padding:8px;margin:-8px}.tv .stage.picture{min-height:min(340px,62vh)}
+.tv :focus{outline:4px solid var(--text);outline-offset:3px}.tv .picture :focus{outline-color:#fff}
+.tv :is(.searchbox,.list) :focus{outline:none}.tv .list label:focus-within{outline:4px solid var(--text);outline-offset:-2px;border-radius:var(--small)}.tv .searchbox:focus-within{box-shadow:inset 0 0 0 4px var(--text)}
 `;

@@ -37,7 +37,7 @@ export function titleView(app) {
       ${item.poster_path ? html`<img class="cover" src=${image(item.poster_path, 'w342')} alt="">` : nothing}
       <div class="words"><h1>${item.title}</h1><p class="facts">${facts(item)}</p>
         <div class="actions">${watchButtons(app, item)}
-          ${item.trailer ? html`<button class="button" @click=${() => { app.trailer = item.trailer; app.requestUpdate(); }}>${icon('movie-play-outline')}Trailer</button>` : nothing}</div>
+          ${item.trailer && (!app.screen || app.target?.platform === 'androidtv_remote') ? html`<button class="button" @click=${() => app.playTrailer(item.trailer)}>${icon('movie-play-outline')}Trailer</button>` : nothing}</div>
         <div class="actions">${watchlistButton(app, item)}${watchedButton(app, item)}${ownershipButton(app, item)}</div></div>`)}
     <section><h2>Handlung</h2>${about(app, entry, item.overview || 'Keine Beschreibung verfügbar.', titleDetails(item))}</section>
     ${item.collection?.parts.length ? collection(app, item) : nothing}

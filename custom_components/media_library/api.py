@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, OWNERSHIP, SERVICES
+from .const import ANDROID_TV_LINKS, DOMAIN, OWNERSHIP, SERVICES, TV_PLATFORMS
 from .storage import empty_flags
 from .tmdb import TmdbClient, TmdbError
 
@@ -43,12 +43,18 @@ def _entry_data(hass: HomeAssistant) -> dict[str, Any]:
     raise web.HTTPServiceUnavailable(text="Media Library is not configured")
 
 
-def _user_id(request: web.Request) -> str:
-    """Return the authenticated Home Assistant user id."""
+def _is_tv_user(request: web.Request) -> bool:
+    """Return whether the request comes from the user the TV is signed in as."""
     user = request.get("hass_user")
     if user is None:
         raise web.HTTPUnauthorized()
-    return user.id
+    return user.id == _entry_data(request.app["hass"])["tv_user"]
+
+
+def _user_id(request: web.Request) -> str:
+    """Return whose library to use: the user's own, or the one chosen for the TV."""
+    library = _entry_data(request.app["hass"])["tv_library"] if _is_tv_user(request) else None
+    return library or request["hass_user"].id
 
 
 def _title_key(media_type: str, tmdb_id: str) -> tuple[str, int]:
@@ -153,19 +159,20 @@ class MediaLibraryConfigView(_View):
         except TmdbError:
             genres = ({}, {})
         return self.json({
-            "services": [{"name": name, "app": SERVICES[name]} for name in tmdb.services],
+            "services": [{"name": name, "app": SERVICES[name], "link": ANDROID_TV_LINKS[name]} for name in tmdb.services],
             "tvs": _tvs(hass, _entry_data(hass)["tvs"]),
+            "tv_user": _is_tv_user(request),
             "genres": {"movie": sorted(genres[0]), "tv": sorted(genres[1])},
         })
 
 
 def _tvs(hass: HomeAssistant, configured: list[str]) -> list[dict[str, str]]:
-    """Return the chosen TVs, or every LG webOS TV, named after their room."""
+    """Return the chosen TVs, or every supported one, named after their room."""
     entities, devices, areas = er.async_get(hass), dr.async_get(hass), ar.async_get(hass)
     entity_ids = configured or [
         entry.entity_id
         for entry in entities.entities.values()
-        if entry.platform == "webostv" and entry.domain == "media_player" and not entry.disabled_by
+        if entry.platform in TV_PLATFORMS and entry.domain == "media_player" and not entry.disabled_by
     ]
     result = []
     for entity_id in entity_ids:
@@ -174,7 +181,11 @@ def _tvs(hass: HomeAssistant, configured: list[str]) -> list[dict[str, str]]:
         area_id = (entry and entry.area_id) or (device and device.area_id)
         area = areas.async_get_area(area_id) if area_id else None
         state = hass.states.get(entity_id)
-        result.append({"entity_id": entity_id, "name": area.name if area else state.name if state else entity_id})
+        name = state.name if state else entity_id
+        if area:
+            # A room can have two devices, such as a TV with a streaming stick.
+            name = f"{area.name} · {name}" if any(tv["name"] == area.name for tv in result) else area.name
+        result.append({"entity_id": entity_id, "name": name, "platform": entry.platform if entry else None})
     return result
 
 

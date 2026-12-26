@@ -73,12 +73,12 @@ export function watchButtons(app, item, compact) {
   const tv = app.target;
   const names = services.map(service => service.app).join(', ');
   let buttons;
-  if (!tv) buttons = item.watch_link
+  if (!tv) buttons = item.watch_link && !app.screen
     ? html`<a class="button main" href=${item.watch_link} target="_blank" rel="noopener">${icon('open-in-new')}${names} im Browser</a>`
     : html`<span class="hint">${names}</span>`;
   else if (!app.isOn(tv)) buttons = html`<button class="button" disabled>${icon('television-off')}${tv.name}: TV ist aus</button>`;
-  else buttons = services.map((service, i) => html`<button class="button ${i ? '' : 'main'}" @click=${() => app.launch(service.app, tv)}>${icon('play')}${service.app} · ${tv.name}</button>`);
-  return html`${buttons}${app.config.tvs.length && !compact ? html`<select class="button" aria-label="Öffnen auf" @change=${e => app.setTarget(e.target.value)}>
+  else buttons = services.map((service, i) => html`<button class="button ${i ? '' : 'main'}" @click=${() => app.launch(service, tv)}>${icon('play')}${service.app}${app.screen ? ' öffnen' : ` · ${tv.name}`}</button>`);
+  return html`${buttons}${app.config.tvs.length && !compact && !app.screen ? html`<select class="button" aria-label="Öffnen auf" @change=${e => app.setTarget(e.target.value)}>
     ${app.config.tvs.map(t => html`<option value=${t.entity_id} ?selected=${t === tv}>${t.name}</option>`)}
     <option value="browser" ?selected=${!tv}>Browser</option></select>` : nothing}`;
 }

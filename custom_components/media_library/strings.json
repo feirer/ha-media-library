@@ -19,11 +19,15 @@
           "region": "Country",
           "services": "Streaming services",
           "tvs": "TVs",
-          "notify": "Notify about saved titles"
+          "notify": "Notify about saved titles",
+          "tv_user": "User of the TV mode",
+          "tv_library": "Library shown on the TV"
         },
         "data_description": {
-          "tvs": "Leave empty to use every LG webOS TV. Rooms come from the areas in Home Assistant.",
-          "notify": "Checks once a day in the late afternoon and tells you when a title on your watchlist starts streaming on one of your services."
+          "tvs": "Leave empty to use every LG webOS TV and Android TV Remote device. Rooms come from the areas in Home Assistant.",
+          "notify": "Checks once a day in the late afternoon and tells you when a title on your watchlist starts streaming on one of your services.",
+          "tv_user": "This user always gets the page in TV mode, for operation with a remote. Best a separate user without administrator rights.",
+          "tv_library": "Whose watchlist and history the TV user sees and changes. Leave empty for the user's own."
         }
       }
     }

@@ -35,7 +35,7 @@ export function homeView(app) {
   return html`${tonight ? stage(tonight, html`<div class="words">
       <p class="eyebrow">${home.from_watchlist ? 'Von deiner Merkliste' : 'Beliebt bei deinen Diensten'}</p>
       <h1>${tonight.title}</h1><p class="facts">${facts(tonight)}</p>
-      <div class="actions">${watchButtons(app, tonight)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}Details</a>
+      <div class="actions">${watchButtons(app, tonight, app.screen)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}Details</a>
         ${next ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}Anderer Vorschlag</button>` : nothing}</div></div>`) : nothing}
     ${rows.map(row => posterRow(app, row.title, row.items))}`;
 }

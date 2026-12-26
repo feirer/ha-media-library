@@ -19,11 +19,15 @@
           "region": "Land",
           "services": "Streaming-Dienste",
           "tvs": "Fernseher",
-          "notify": "Benachrichtigen, wenn gemerkte Titel verfügbar werden"
+          "notify": "Benachrichtigen, wenn gemerkte Titel verfügbar werden",
+          "tv_user": "Benutzer für den TV-Modus",
+          "tv_library": "Bibliothek auf dem Fernseher"
         },
         "data_description": {
-          "tvs": "Leer lassen, um alle LG-webOS-Fernseher zu verwenden. Die Räume kommen aus den Bereichen in Home Assistant.",
-          "notify": "Prüft einmal am Tag gegen 17 Uhr, ob ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft, und meldet es auf deinem Handy."
+          "tvs": "Leer lassen, um alle LG-webOS-Fernseher und Geräte mit Android TV Remote zu verwenden. Die Räume kommen aus den Bereichen in Home Assistant.",
+          "notify": "Prüft einmal am Tag gegen 17 Uhr, ob ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft, und meldet es auf deinem Handy.",
+          "tv_user": "Dieser Benutzer bekommt die Seite immer im TV-Modus, bedienbar mit der Fernbedienung. Am besten ein eigener Benutzer ohne Administratorrechte.",
+          "tv_library": "Wessen Merkliste und Verlauf der TV-Benutzer sieht und ändert. Leer lassen für seine eigene."
         }
       }
     }

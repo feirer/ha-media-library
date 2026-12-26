@@ -97,9 +97,9 @@ async def test_reload_keeps_card_and_api(hass, hass_client):
     client = await hass_client()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert (await client.get("/media_library/media-library-card.js")).status == 200
-    assert (await client.get("/media_library/0.5.0/panel.js")).status == 200
-    assert (await client.get("/media_library/0.5.0/loader.js")).status == 200
-    assert "/media_library/0.5.0/loader.js" in hass.data["frontend_extra_module_url"].urls
+    assert (await client.get("/media_library/0.6.0/panel.js")).status == 200
+    assert (await client.get("/media_library/0.6.0/loader.js")).status == 200
+    assert "/media_library/0.6.0/loader.js" in hass.data["frontend_extra_module_url"].urls
     assert (await client.get("/media_library/tmdb.svg")).status == 200
     assert (await client.get("/api/media_library/items")).status == 200
     assert "film-serien" in hass.data["frontend_panels"]
@@ -275,21 +275,49 @@ async def test_options_change_services_and_tvs(hass, hass_client, aioclient_mock
     )
     await hass.async_block_till_done()
     config = await (await (await hass_client()).get("/api/media_library/config")).json()
-    assert config["services"] == [{"name": "Netflix", "app": "Netflix"}]
-    assert config["tvs"] == [{"entity_id": "media_player.tv", "name": "Wohnzimmer"}]
+    assert config["services"] == [{"name": "Netflix", "app": "Netflix", "link": "netflix://"}]
+    assert config["tvs"] == [{"entity_id": "media_player.tv", "name": "Wohnzimmer", "platform": None}]
     assert config["genres"] == {"movie": ["Drama"], "tv": ["Drama"]}
 
 
-async def test_tvs_default_to_webos_players_named_by_area(hass, hass_client, aioclient_mock):
+async def test_tv_user_shares_the_chosen_library(hass, hass_client, hass_admin_user, aioclient_mock):
+    owner = await hass.auth.async_create_user("Owner")
+    entry = await _setup(hass, options={"tv_user": hass_admin_user.id, "tv_library": owner.id})
+    for media_type in ("movie", "tv"):
+        aioclient_mock.get(f"{API}/genre/{media_type}/list", status=500)
+    client = await hass_client()
+    assert (await (await client.get("/api/media_library/config")).json())["tv_user"] is True
+    await client.post("/api/media_library/item/movie/1", json={"watchlist": True})
+    store = hass.data[DOMAIN][entry.entry_id]["library_store"]
+    assert store.get_item(owner.id, "movie", 1)["watchlist"]
+    assert store.get_items(hass_admin_user.id) == []
+
+    # Everybody else keeps their own library.
+    hass.config_entries.async_update_entry(entry, options={"tv_user": owner.id, "tv_library": hass_admin_user.id})
+    await hass.async_block_till_done()
+    client = await hass_client()
+    assert (await (await client.get("/api/media_library/config")).json())["tv_user"] is False
+    aioclient_mock.get(f"{API}/movie/1", json={"id": 1, "title": "Film"})
+    assert (await (await client.get("/api/media_library/items")).json())["items"] == []
+
+
+async def test_tvs_default_to_supported_players_named_by_area(hass, hass_client, aioclient_mock):
     await _setup(hass)
     for media_type in ("movie", "tv"):
         aioclient_mock.get(f"{API}/genre/{media_type}/list", status=500)
     entities = er.async_get(hass)
     tv = entities.async_get_or_create("media_player", "webostv", "1")
     entities.async_get_or_create("media_player", "cast", "2")
-    entities.async_update_entity(tv.entity_id, area_id=ar.async_get(hass).async_create("Schlafzimmer").id)
+    stick = entities.async_get_or_create("media_player", "androidtv_remote", "3")
+    area_id = ar.async_get(hass).async_create("Schlafzimmer").id
+    for entity_id in (tv.entity_id, stick.entity_id):
+        entities.async_update_entity(entity_id, area_id=area_id)
+    hass.states.async_set(stick.entity_id, "on", {"friendly_name": "Google TV"})
     config = await (await (await hass_client()).get("/api/media_library/config")).json()
-    assert config["tvs"] == [{"entity_id": tv.entity_id, "name": "Schlafzimmer"}]
+    assert config["tvs"] == [
+        {"entity_id": tv.entity_id, "name": "Schlafzimmer", "platform": "webostv"},
+        {"entity_id": stick.entity_id, "name": "Schlafzimmer · Google TV", "platform": "androidtv_remote"},
+    ]
     assert config["genres"] == {"movie": [], "tv": []}
 
 

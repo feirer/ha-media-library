@@ -24,7 +24,7 @@ export class MediaLibraryApp extends LitElement {
   }
   get hass() { return this._hass; }
   get config() { return this.store.config?.value || EMPTY; }
-  start() { this.load('config', 'config'); }
+  start() { return this.load('config', 'config'); }
 
   // --- data ---
   api(path) { return this.hass.callApi('GET', `media_library/${path}`); }
@@ -94,9 +94,12 @@ export class MediaLibraryApp extends LitElement {
   setTarget(value) { localStorage.setItem(TARGET_KEY, value); this.requestUpdate(); }
   isOn(tv) { return !['off', 'standby', 'unavailable', 'unknown', undefined].includes(this.hass.states[tv.entity_id]?.state); }
 
-  async launch(app, tv) {
+  /** Open a service, or on Android TV any link; only ever called from a click. */
+  async launch({ app, link }, tv) {
+    const [action, data] = tv.platform === 'androidtv_remote'
+      ? ['play_media', { media_content_type: 'url', media_content_id: link }] : ['select_source', { source: app }];
     try {
-      await this.hass.callService('media_player', 'select_source', { source: app }, { entity_id: tv.entity_id }, false);
+      await this.hass.callService('media_player', action, data, { entity_id: tv.entity_id }, false);
       this.notify(`${app} wird geöffnet: ${tv.name}`);
     } catch {
       this.notify(`${app} konnte nicht geöffnet werden: ${tv.name}`);

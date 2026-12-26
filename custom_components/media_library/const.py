@@ -8,6 +8,8 @@ CONF_REGION: Final = "region"
 CONF_SERVICES: Final = "services"
 CONF_TVS: Final = "tvs"
 CONF_NOTIFY: Final = "notify"
+CONF_TV_USER: Final = "tv_user"
+CONF_TV_LIBRARY: Final = "tv_library"
 EVENT_AVAILABLE: Final = "media_library_available"
 DEFAULT_REGION: Final = "AT"
 TMDB_API_BASE: Final = "https://api.themoviedb.org/3"
@@ -20,3 +22,10 @@ SERVICES: Final = {
     "Amazon Prime Video": "Prime Video",
     "Disney Plus": "Disney+",
 }
+# Links that open the app on Android TV, from the documentation of Home Assistant's Android TV Remote.
+ANDROID_TV_LINKS: Final = {
+    "Netflix": "netflix://",
+    "Amazon Prime Video": "https://app.primevideo.com",
+    "Disney Plus": "https://www.disneyplus.com",
+}
+TV_PLATFORMS: Final = ("webostv", "androidtv_remote")
