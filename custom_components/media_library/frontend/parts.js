@@ -84,7 +84,6 @@ export function watchButtons(app, item, compact) {
   if (!tv) buttons = item.watch_link && !app.screen
     ? html`<a class="button main" href=${item.watch_link} target="_blank" rel="noopener">${icon('open-in-new')}${t('{0} im Browser', names(services))}</a>`
     : html`<span class="hint">${names(services)}</span>`;
-  else if (openable.length && !app.isOn(tv)) buttons = html`<button class="button main" @click=${() => app.wake(tv)}>${icon('television')}${t('{0} einschalten', tv.name)}</button>`;
   else buttons = html`${openable.map((service, i) => html`<button class="button ${i ? '' : 'main'}" @click=${() => app.launch(service, tv)}>${icon('play')}${app.screen ? t('{0} öffnen', service.label) : `${service.label} · ${tv.name}`}</button>`)}
     ${others.length ? html`<span class="hint">${names(others)}</span>` : nothing}`;
   return html`${buttons}${openable.length ? movieNight(openable[0]) : nothing}${app.config.tvs.length && !compact && !app.screen ? html`<select class="button" aria-label=${t('Öffnen auf')} @change=${e => app.setTarget(e.target.value)}>
