@@ -2,6 +2,7 @@
 
 import pytest
 from homeassistant import config_entries
+from homeassistant.components import frontend
 from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -98,9 +99,9 @@ async def test_reload_keeps_card_and_api(hass, hass_client):
     assert (await client.get("/media_library/media-library-card.js")).status == 200
     assert (await client.get("/media_library/0.3.0/panel.js")).status == 200
     assert (await client.get("/api/media_library/items")).status == 200
-    assert "media-library" in hass.data["frontend_panels"]
+    assert "film-serien" in hass.data["frontend_panels"]
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert "media-library" not in hass.data["frontend_panels"]
+    assert "film-serien" not in hass.data["frontend_panels"]
 
 
 async def test_old_storage_is_upgraded(hass, hass_client, hass_storage, hass_admin_user, aioclient_mock):
@@ -308,3 +309,10 @@ async def test_person_lists_each_title_once_without_talk_shows(hass, hass_client
         ("tv", "Serie", False), ("movie", "Film", True),
     ]
     assert (await client.get("/api/media_library/person/abc")).status == 404
+
+
+async def test_page_starts_next_to_a_dashboard_named_media_library(hass):
+    assert await async_setup_component(hass, "frontend", {})
+    frontend.async_register_built_in_panel(hass, "lovelace", frontend_url_path="media-library")
+    await _setup(hass)
+    assert {"media-library", "film-serien"} <= set(hass.data["frontend_panels"])

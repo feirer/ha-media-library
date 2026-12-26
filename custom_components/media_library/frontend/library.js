@@ -1,5 +1,5 @@
 import { html, nothing } from './lit.js';
-import { TYPES, chip, chips, failed, grid, message, ownedAs, waiting } from './parts.js';
+import { BASE, TYPES, chip, chips, failed, grid, message, ownedAs, waiting } from './parts.js';
 
 const PARTS = {
   watchlist: { label: 'Merkliste', has: f => f.watchlist, empty: 'Deine Merkliste ist leer.' },
@@ -30,7 +30,7 @@ export function libraryView(app, _view, id) {
   };
   return html`<h1 class="hidden">Bibliothek</h1>
     <nav class="segments" aria-label="Bibliothek">${Object.entries(PARTS).map(([name, { label, has }]) => html`
-      <a href="/media-library/library/${name}" aria-current=${name === part ? 'page' : nothing}>${label} <span>${value.items.filter(i => has(flagsOf(i))).length}</span></a>`)}</nav>
+      <a href="${BASE}/library/${name}" aria-current=${name === part ? 'page' : nothing}>${label} <span>${value.items.filter(i => has(flagsOf(i))).length}</span></a>`)}</nav>
     <div class="filters">${chips('Art', TYPES, state.type, type => set({ type }))}
       ${chip('Jetzt streambar', state.streamable, streamable => set({ streamable }))}
       <select class="chip" aria-label="Sortierung" @change=${e => set({ sort: e.target.value })}>

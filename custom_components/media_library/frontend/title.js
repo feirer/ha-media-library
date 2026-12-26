@@ -1,5 +1,5 @@
 import { html, nothing } from './lit.js';
-import { about, airedSeasons, facts, failed, icon, image, longDate, ownershipButton, poster, posterRow, row, stage, waiting, watchButtons, watchedButton, watchlistButton, year } from './parts.js';
+import { BASE, about, airedSeasons, facts, failed, icon, image, longDate, ownershipButton, poster, posterRow, row, stage, waiting, watchButtons, watchedButton, watchlistButton, year } from './parts.js';
 
 function seasonList(app, item) {
   const seen = app.flagsOf(item).seasons || [];
@@ -42,7 +42,7 @@ export function titleView(app) {
     <section><h2>Handlung</h2>${about(app, entry, item.overview || 'Keine Beschreibung verfügbar.', titleDetails(item))}</section>
     ${item.collection?.parts.length ? collection(app, item) : nothing}
     ${item.seasons.length ? seasonList(app, item) : nothing}
-    ${item.cast.length ? row('Besetzung', item.cast.map(person => html`<a class="person" href="/media-library/person/${person.id}">
+    ${item.cast.length ? row('Besetzung', item.cast.map(person => html`<a class="person" href="${BASE}/person/${person.id}">
       ${person.profile_path ? html`<img src=${image(person.profile_path, 'w185')} alt="" loading="lazy">` : html`<span class="noart">${icon('account')}</span>`}
       <span class="name">${person.name}</span><span class="sub">${person.character}</span></a>`)) : nothing}
     ${item.related.length ? posterRow(app, 'Ähnliche Titel', item.related) : nothing}`;

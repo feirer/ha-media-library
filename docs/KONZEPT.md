@@ -21,13 +21,13 @@ Diese Punkte sind Empfehlungen, denen nicht widersprochen wurde:
 
 | Adresse | Inhalt |
 |---|---|
-| `/media-library` | Heute Abend |
-| `/media-library/discover` | Entdecken mit Filtern |
-| `/media-library/person/…` | Person mit Infos, Filmen und Serien |
-| `/media-library/library` | Merkliste, Gesehen, Besitz |
-| `/media-library/search` | Suche |
-| `/media-library/movie/ID`, `/media-library/tv/ID` | Titelseite |
-| `/media-library/screen/…` | dieselben Inhalte im TV-Modus |
+| `/film-serien` | Heute Abend |
+| `/film-serien/discover` | Entdecken mit Filtern |
+| `/film-serien/person/…` | Person mit Infos, Filmen und Serien |
+| `/film-serien/library` | Merkliste, Gesehen, Besitz |
+| `/film-serien/search` | Suche |
+| `/film-serien/movie/ID`, `/film-serien/tv/ID` | Titelseite |
+| `/film-serien/screen/…` | dieselben Inhalte im TV-Modus |
 
 ## Ansichten
 

@@ -4,7 +4,8 @@ const IMAGES = 'https://image.tmdb.org/t/p';
 const OWNERSHIP = [['blu_ray', 'Blu-ray'], ['amazon_digital', 'Digital bei Amazon'], ['other', 'Sonstiges']];
 
 export const keyOf = item => `${item.media_type}:${item.id}`;
-export const hrefOf = item => `/media-library/${item.media_type}/${item.id}`;
+export const BASE = '/film-serien';
+export const hrefOf = item => `${BASE}/${item.media_type}/${item.id}`;
 export const image = (path, size) => `${IMAGES}/${size}${path}`;
 export const icon = name => html`<ha-icon icon="mdi:${name}" aria-hidden="true"></ha-icon>`;
 export const year = item => (item.date || '').slice(0, 4);

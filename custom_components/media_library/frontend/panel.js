@@ -6,9 +6,8 @@ import { libraryView } from './library.js';
 import { loadPerson, personView } from './person.js';
 import { searchView } from './search.js';
 import { titleView } from './title.js';
-import { icon, keyOf } from './parts.js';
+import { BASE, icon, keyOf } from './parts.js';
 
-const BASE = '/media-library';
 const TARGET_KEY = 'media-library-target';
 const EMPTY = { services: [], tvs: [], genres: { movie: [], tv: [] } };
 const NO_FLAGS = { watchlist: false, watched: false, ownership: [], seasons: [] };
