@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
 import { facts, failed, hrefOf, icon, keyOf, message, posterRow, stage, waiting, watchButtons } from './parts.js';
 
@@ -31,11 +32,15 @@ export function homeView(app) {
   const rows = home.rows
     .map(row => ({ ...row, items: row.items.filter(item => open(item) && (row.id !== 'watchlist' || app.flagsOf(item).watchlist)) }))
     .filter(row => row.items.length);
-  if (!tonight && !rows.length) return message('Noch keine Vorschläge. Suche einen Titel und merke ihn dir.');
+  const titles = {
+    watchlist: t('Merkliste, jetzt streambar'), popular: t('Beliebt bei deinen Diensten'),
+    new: t('Neu erschienen'), similar: t('Weil du „{0}“ gesehen hast', home.last_seen),
+  };
+  if (!tonight && !rows.length) return message(t('Noch keine Vorschläge. Suche einen Titel und merke ihn dir.'));
   return html`${tonight ? stage(tonight, html`<div class="words">
-      <p class="eyebrow">${home.from_watchlist ? 'Von deiner Merkliste' : 'Beliebt bei deinen Diensten'}</p>
+      <p class="eyebrow">${home.from_watchlist ? t('Von deiner Merkliste') : t('Beliebt bei deinen Diensten')}</p>
       <h1>${tonight.title}</h1><p class="facts">${facts(tonight)}</p>
-      <div class="actions">${watchButtons(app, tonight, app.screen)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}Details</a>
-        ${next ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}Anderer Vorschlag</button>` : nothing}</div></div>`) : nothing}
-    ${rows.map(row => posterRow(app, row.title, row.items))}`;
+      <div class="actions">${watchButtons(app, tonight, app.screen)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}${t('Details')}</a>
+        ${next ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}${t('Anderer Vorschlag')}</button>` : nothing}</div></div>`) : nothing}
+    ${rows.map(row => posterRow(app, titles[row.id], row.items))}`;
 }

@@ -1,5 +1,6 @@
+import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
-import { TYPES, about, chips, failed, grid, icon, image, longDate, message, waiting } from './parts.js';
+import { types, about, chips, failed, grid, icon, image, longDate, message, waiting } from './parts.js';
 
 const PAGE = 24;
 
@@ -7,11 +8,11 @@ const PAGE = 24;
 export const age = (from, to) => to.slice(0, 4) - from.slice(0, 4) - (to.slice(5) < from.slice(5) ? 1 : 0);
 
 export function lifeFacts({ birthday, deathday, place_of_birth: place }, today) {
-  const years = birthday ? ` (${age(birthday, deathday || today)}\u00a0Jahre)` : '';
+  const years = birthday ? ` (${t('{0} Jahre', age(birthday, deathday || today)).replace(' ', '\u00a0')})` : '';
   return [
-    ['Geboren', birthday && `${longDate(birthday)}${deathday ? '' : years}`],
-    ['Gestorben', deathday && `${longDate(deathday)}${years}`],
-    ['Geburtsort', place],
+    [t('Geboren'), birthday && `${longDate(birthday)}${deathday ? '' : years}`],
+    [t('Gestorben'), deathday && `${longDate(deathday)}${years}`],
+    [t('Geburtsort'), place],
   ];
 }
 
@@ -39,12 +40,12 @@ export function personView(app) {
   return html`<div class="stage"><div class="onstage top">
       ${person.profile_path ? html`<img class="cover" src=${image(person.profile_path, 'h632')} alt="">` : html`<span class="cover noart">${icon('account')}</span>`}
       <div class="words"><h1>${person.name}</h1>
-        ${about(app, entry, person.biography || 'Keine Biografie verfügbar.', lifeFacts(person, new Date().toISOString().slice(0, 10)))}</div></div></div>
-    <section><h2>Filme und Serien</h2>
+        ${about(app, entry, person.biography || t('Keine Biografie verfügbar.'), lifeFacts(person, new Date().toISOString().slice(0, 10)))}</div></div></div>
+    <section><h2>${t('Filme und Serien')}</h2>
       ${person.titles.length ? html`<div class="filters">
-        ${chips('Art', TYPES, entry.type || 'all', type => set({ type, count: PAGE }))}
-        ${chips('Sortierung', [['known', 'Bekannteste'], ['newest', 'Neueste']], entry.sort || 'known', sort => set({ sort, count: PAGE }))}</div>` : nothing}
-      ${shown.length ? grid(app, shown) : message('Keine Titel gefunden.')}
-      ${total > shown.length ? html`<div class="message"><button class="button" @click=${() => set({ count: shown.length + PAGE })}>Mehr anzeigen</button></div>` : nothing}
+        ${chips(t('Art'), types(), entry.type || 'all', type => set({ type, count: PAGE }))}
+        ${chips(t('Sortierung'), [['known', t('Bekannteste')], ['newest', t('Neueste')]], entry.sort || 'known', sort => set({ sort, count: PAGE }))}</div>` : nothing}
+      ${shown.length ? grid(app, shown) : message(t('Keine Titel gefunden.'))}
+      ${total > shown.length ? html`<div class="message"><button class="button" @click=${() => set({ count: shown.length + PAGE })}>${t('Mehr anzeigen')}</button></div>` : nothing}
     </section>`;
 }

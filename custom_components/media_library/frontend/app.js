@@ -1,4 +1,5 @@
 import { LitElement } from './lit.js';
+import { setLanguage, t } from './i18n.js';
 import { BASE, keyOf } from './parts.js';
 
 const TARGET_KEY = 'media-library-target';
@@ -19,8 +20,9 @@ export class MediaLibraryApp extends LitElement {
   set hass(hass) {
     const old = this._hass;
     this._hass = hass;
+    setLanguage(hass.language);
     if (!old) this.start();
-    if (!old || old.dockedSidebar !== hass.dockedSidebar || this.config.tvs.some(tv => old.states[tv.entity_id] !== hass.states[tv.entity_id])) this.requestUpdate();
+    if (!old || old.language !== hass.language || old.dockedSidebar !== hass.dockedSidebar || this.config.tvs.some(tv => old.states[tv.entity_id] !== hass.states[tv.entity_id])) this.requestUpdate();
   }
   get hass() { return this._hass; }
   get config() { return this.store.config?.value || EMPTY; }
@@ -47,7 +49,7 @@ export class MediaLibraryApp extends LitElement {
 
   flagsOf(item) { return this.flags.get(keyOf(item)) || item.flags || NO_FLAGS; }
   servicesOf(item) { return item.services || this.services.get(keyOf(item)) || []; }
-  appName(service) { return this.config.services.find(s => s.name === service)?.app || service; }
+  labelOf(service) { return this.config.services.find(s => s.name === service)?.label || service; }
 
   /** Fetch the services of titles whose response did not include them. */
   async annotate(items) {
@@ -76,7 +78,7 @@ export class MediaLibraryApp extends LitElement {
       if (this._saves.get(key) === run) this.flags.set(key, saved);
     } catch {
       if (this._saves.get(key) === run) this.flags.set(key, before);
-      this.notify('Speichern fehlgeschlagen.');
+      this.notify(t('Speichern fehlgeschlagen.'));
     }
     this.requestUpdate();
   }
@@ -94,15 +96,17 @@ export class MediaLibraryApp extends LitElement {
   setTarget(value) { localStorage.setItem(TARGET_KEY, value); this.requestUpdate(); }
   isOn(tv) { return !['off', 'standby', 'unavailable', 'unknown', undefined].includes(this.hass.states[tv.entity_id]?.state); }
 
+  /** Whether we know how to open a service on this TV. */
+  canOpen(service, tv) { return !!(tv.platform === 'androidtv_remote' ? service.link : service.app); }
   /** Open a service, or on Android TV any link; only ever called from a click. */
-  async launch({ app, link }, tv) {
+  async launch({ label, app, link }, tv) {
     const [action, data] = tv.platform === 'androidtv_remote'
       ? ['play_media', { media_content_type: 'url', media_content_id: link }] : ['select_source', { source: app }];
     try {
       await this.hass.callService('media_player', action, data, { entity_id: tv.entity_id }, false);
-      this.notify(`${app} wird geöffnet: ${tv.name}`);
+      this.notify(t('{0} wird geöffnet: {1}', label, tv.name));
     } catch {
-      this.notify(`${app} konnte nicht geöffnet werden: ${tv.name}`);
+      this.notify(t('{0} konnte nicht geöffnet werden: {1}', label, tv.name));
     }
   }
 

@@ -5,10 +5,11 @@ Home Assistant integration for discovering films and series through TMDB, tracki
 ## Scope
 
 - One search across **movies and series**
-- Austrian availability for Netflix, Prime Video and Disney+
+- Availability on the streaming services you choose, from all services TMDB knows in your country, including free ones
+- In German or English
 - Details, cast, collections/trilogies, seasons and recommendations
 - Per-user watchlist, watched state and ownership (`Blu-ray`, `digital purchase`, ...)
-- Own sidebar page ("Film & Serien") for desktop, tablet and phone, using Fluvy's colours when the theme is active
+- Own sidebar page ("Film & Serien" or "Movies & Series") for desktop, tablet and phone, using Fluvy's colours when the theme is active
 - A small dashboard card with tonight's suggestion
 - A daily notification when a title on your watchlist starts streaming on one of your services
 - Starting a streaming app on an LG webOS TV or an Android TV / Google TV device, only through an explicit click
@@ -20,8 +21,17 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 
 1. Obtain a personal TMDB **v3 API key** from <https://www.themoviedb.org/settings/api>.
 2. Install this repository as a HACS custom integration, or copy `custom_components/media_library` into your `custom_components` folder, then restart Home Assistant.
-3. Add **Media Library** in *Settings → Devices & services* and enter the key there.
-4. Open the integration's options to choose region, streaming services, TVs and notifications. The room names on the buttons come from the areas of the TVs.
+3. Add **Media Library** in *Settings → Devices & services* and enter the key, your country and the language there. The key is checked right away; to replace it later, choose *Reconfigure* in the entry's menu.
+4. Open the integration's options and go through the four groups below.
+
+| Group | Settings |
+| --- | --- |
+| Country and language | The country decides which services exist and what they offer. The language is for titles and descriptions; the page itself follows each user's Home Assistant profile: German, or English for everyone else. |
+| Streaming services | Your services, in the order of the buttons. Shops that only rent or sell are not listed. |
+| TVs and TV mode | Which TVs to use and which one is preselected, the TV mode, and how each service opens. Rooms come from the areas of the TVs. |
+| Notifications | On or off, and the time of the daily check. |
+
+To open a service, an LG TV needs the name of its app and an Android TV needs a link. Netflix, Prime Video and Disney+ are filled in. For other services choose the app from the list the LG TV reports while it is on, or enter the link. Without one the service is shown, but without a button.
 
 The API key is stored by Home Assistant in its configuration entry, never in this repository.
 
@@ -46,7 +56,7 @@ On *Fluvy · Home*, open **Customise** and add it under your own cards.
 
 ## Notifications
 
-Once a day, between 17:00 and 18:00, the integration checks every unwatched title on the watchlists. If a title had none of your services at the last check and now has one, its owner gets a push message on every phone with the Home Assistant app signed in as that user. Without a phone it appears in Home Assistant's own notifications. The first check only takes stock.
+Once a day, at 17:00 unless you choose another time, the integration checks every unwatched title on the watchlists. If a title had none of your services at the last check and now has one, its owner gets a push message on every phone with the Home Assistant app signed in as that user. Without a phone it appears in Home Assistant's own notifications. The first check only takes stock.
 
 For automations, the event `media_library_available` carries `user_id`, `media_type`, `tmdb_id`, `title`, `services` and `url`.
 

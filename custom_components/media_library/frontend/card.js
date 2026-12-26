@@ -1,5 +1,6 @@
 import { MediaLibraryApp } from './app.js';
 import { tonightOf } from './home.js';
+import { t } from './i18n.js';
 import { css, html, nothing } from './lit.js';
 import { BASE, facts, hrefOf, icon, image, message, watchButtons } from './parts.js';
 import { styles } from './styles.js';
@@ -43,15 +44,15 @@ class MediaLibraryCard extends MediaLibraryApp {
 
   render() {
     const { value: home, error } = this.store.home || {};
-    if (!home) return this.box(error ? message('Filmvorschlag nicht verfügbar.', () => this.refresh()) : nothing);
+    if (!home) return this.box(error ? message(t('Filmvorschlag nicht verfügbar.'), () => this.refresh()) : nothing);
     const { tonight, next } = tonightOf(this, home);
-    if (!tonight) return this.box(html`<div class="message"><p>Noch kein Vorschlag für heute.</p><a class="button" href="${BASE}/search">${icon('magnify')}Titel suchen</a></div>`);
+    if (!tonight) return this.box(html`<div class="message"><p>${t('Noch kein Vorschlag für heute.')}</p><a class="button" href="${BASE}/search">${icon('magnify')}${t('Titel suchen')}</a></div>`);
     return this.box(html`<div class="onstage"><div class="words">
-      <p class="eyebrow">Heute Abend</p>
+      <p class="eyebrow">${t('Heute Abend')}</p>
       <h2><a href=${hrefOf(tonight)}>${tonight.title}</a></h2>
       <p class="facts">${facts(tonight)}</p>
       <div class="actions">${watchButtons(this, tonight, true)}
-        ${next ? html`<button class="button round" aria-label="Anderer Vorschlag" title="Anderer Vorschlag" @click=${next}>${icon('shuffle-variant')}</button>` : nothing}</div>
+        ${next ? html`<button class="button round" aria-label=${t('Anderer Vorschlag')} title=${t('Anderer Vorschlag')} @click=${next}>${icon('shuffle-variant')}</button>` : nothing}</div>
     </div></div>`, tonight.backdrop_path);
   }
   box(content, picture) {
@@ -61,4 +62,4 @@ class MediaLibraryCard extends MediaLibraryApp {
 }
 
 if (!customElements.get('media-library-card')) customElements.define('media-library-card', MediaLibraryCard);
-(window.customCards ||= []).push({ type: 'media-library-card', name: 'Film & Serien', description: 'Ein Vorschlag für heute Abend' });
+(window.customCards ||= []).push({ type: 'media-library-card', get name() { return t('Film & Serien'); }, get description() { return t('Ein Vorschlag für heute Abend'); } });

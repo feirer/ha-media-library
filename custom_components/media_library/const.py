@@ -8,24 +8,34 @@ CONF_REGION: Final = "region"
 CONF_SERVICES: Final = "services"
 CONF_TVS: Final = "tvs"
 CONF_NOTIFY: Final = "notify"
+CONF_NOTIFY_TIME: Final = "notify_time"
+CONF_LANGUAGE: Final = "language"
+CONF_DEFAULT_TV: Final = "default_tv"
+CONF_LG_APPS: Final = "lg_apps"
+CONF_ANDROID_LINKS: Final = "android_links"
 CONF_TV_USER: Final = "tv_user"
 CONF_TV_LIBRARY: Final = "tv_library"
 EVENT_AVAILABLE: Final = "media_library_available"
 DEFAULT_REGION: Final = "AT"
+# For entries from before the language could be chosen.
+DEFAULT_LANGUAGE: Final = "de"
+DEFAULT_NOTIFY_TIME: Final = "17:00:00"
 TMDB_API_BASE: Final = "https://api.themoviedb.org/3"
 OWNERSHIP: Final = ("blu_ray", "amazon_digital", "other")
 # Not "media-library": that is a likely address for a dashboard built around the older card.
 PANEL_URL: Final = "film-serien"
-# TMDB provider name -> app name in the LG webOS source list
-SERVICES: Final = {
-    "Netflix": "Netflix",
-    "Amazon Prime Video": "Prime Video",
-    "Disney Plus": "Disney+",
+# By TMDB provider name: the name people know, the app on LG webOS, and the link that opens the app on
+# Android TV according to the documentation of Home Assistant's Android TV Remote.
+KNOWN_SERVICES: Final[dict[str, dict[str, str]]] = {
+    "Netflix": {"lg": "Netflix", "link": "netflix://"},
+    "Amazon Prime Video": {"label": "Prime Video", "lg": "Prime Video", "link": "https://app.primevideo.com"},
+    "Disney Plus": {"label": "Disney+", "lg": "Disney+", "link": "https://www.disneyplus.com"},
+    "Paramount Plus": {"label": "Paramount+"},
+    "Plex": {"link": "plex://"},
+    "YouTube": {"link": "https://www.youtube.com"},
+    "YouTube Premium": {"lg": "YouTube", "link": "https://www.youtube.com"},
 }
-# Links that open the app on Android TV, from the documentation of Home Assistant's Android TV Remote.
-ANDROID_TV_LINKS: Final = {
-    "Netflix": "netflix://",
-    "Amazon Prime Video": "https://app.primevideo.com",
-    "Disney Plus": "https://www.disneyplus.com",
-}
+DEFAULT_SERVICES: Final = ("Netflix", "Amazon Prime Video", "Disney Plus")
+# Languages offered for titles and descriptions; TMDB has more.
+LANGUAGES: Final = ["cs", "de", "en", "es", "fr", "hr", "hu", "it", "nl", "pl", "pt", "sk", "sl", "tr"]
 TV_PLATFORMS: Final = ("webostv", "androidtv_remote")

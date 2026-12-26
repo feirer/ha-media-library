@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
 import { BASE, about, airedSeasons, facts, failed, icon, image, longDate, ownershipButton, poster, posterRow, row, stage, waiting, watchButtons, watchedButton, watchlistButton, year } from './parts.js';
 
@@ -8,25 +9,25 @@ function seasonList(app, item) {
     const seasons = checked ? [...seen, number] : seen.filter(n => n !== number);
     app.setFlags(item, { seasons, watched: aired.length > 0 && aired.every(n => seasons.includes(n)) });
   };
-  return html`<section><h2>Staffeln</h2><div class="card list">${item.seasons.map(season => html`<label>
+  return html`<section><h2>${t('Staffeln')}</h2><div class="card list">${item.seasons.map(season => html`<label>
     <input type="checkbox" .checked=${seen.includes(season.number)} ?disabled=${!aired.includes(season.number)} @change=${e => change(season.number, e.target.checked)}>
-    <span>${season.name || `Staffel ${season.number}`}</span>
-    <span class="sub">${[season.episodes ? `${season.episodes} ${season.episodes === 1 ? 'Folge' : 'Folgen'}` : '', aired.includes(season.number) ? year(season) : 'noch nicht erschienen'].filter(Boolean).join(' · ')}</span>
+    <span>${season.name || t('Staffel {0}', season.number)}</span>
+    <span class="sub">${[season.episodes ? season.episodes === 1 ? t('{0} Folge', 1) : t('{0} Folgen', season.episodes) : '', aired.includes(season.number) ? year(season) : t('noch nicht erschienen')].filter(Boolean).join(' · ')}</span>
   </label>`)}</div></section>`;
 }
 
 function collection(app, item) {
   const { name, parts } = item.collection;
   const position = parts.findIndex(part => part.id === item.id) + 1;
-  return row(`${name}${position ? ` · Teil ${position} von ${parts.length}` : ''}`,
-    parts.map(part => part.id === item.id ? html`<div class="current">${poster(app, part, 'Dieser Film')}</div>` : poster(app, part)));
+  return row(position ? t('{0} · Teil {1} von {2}', name, position, parts.length) : name,
+    parts.map(part => part.id === item.id ? html`<div class="current">${poster(app, part, t('Dieser Film'))}</div>` : poster(app, part)));
 }
 
 const titleDetails = item => [
-  [item.media_type === 'tv' ? 'Idee' : 'Regie', item.makers.join(', ')],
-  [item.media_type === 'tv' ? 'Erstausstrahlung' : 'Erschienen', item.date && longDate(item.date)],
-  ['Genres', item.genres.join(', ')],
-  ['Originaltitel', item.original_title !== item.title && item.original_title],
+  [item.media_type === 'tv' ? t('Idee') : t('Regie'), item.makers.join(', ')],
+  [item.media_type === 'tv' ? t('Erstausstrahlung') : t('Erschienen'), item.date && longDate(item.date)],
+  [t('Genres'), item.genres.join(', ')],
+  [t('Originaltitel'), item.original_title !== item.title && item.original_title],
 ];
 
 export function titleView(app) {
@@ -39,11 +40,11 @@ export function titleView(app) {
         <div class="actions">${watchButtons(app, item)}
           ${item.trailer && (!app.screen || app.target?.platform === 'androidtv_remote') ? html`<button class="button" @click=${() => app.playTrailer(item.trailer)}>${icon('movie-play-outline')}Trailer</button>` : nothing}</div>
         <div class="actions">${watchlistButton(app, item)}${watchedButton(app, item)}${ownershipButton(app, item)}</div></div>`)}
-    <section><h2>Handlung</h2>${about(app, entry, item.overview || 'Keine Beschreibung verfügbar.', titleDetails(item))}</section>
+    <section><h2>${t('Handlung')}</h2>${about(app, entry, item.overview || t('Keine Beschreibung verfügbar.'), titleDetails(item))}</section>
     ${item.collection?.parts.length ? collection(app, item) : nothing}
     ${item.seasons.length ? seasonList(app, item) : nothing}
-    ${item.cast.length ? row('Besetzung', item.cast.map(person => html`<a class="person" href="${BASE}/person/${person.id}">
+    ${item.cast.length ? row(t('Besetzung'), item.cast.map(person => html`<a class="person" href="${BASE}/person/${person.id}">
       ${person.profile_path ? html`<img src=${image(person.profile_path, 'w185')} alt="" loading="lazy">` : html`<span class="noart">${icon('account')}</span>`}
       <span class="name">${person.name}</span><span class="sub">${person.character}</span></a>`)) : nothing}
-    ${item.related.length ? posterRow(app, 'Ähnliche Titel', item.related) : nothing}`;
+    ${item.related.length ? posterRow(app, t('Ähnliche Titel'), item.related) : nothing}`;
 }

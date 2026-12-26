@@ -7,22 +7,45 @@ import logging
 from typing import Any
 
 from homeassistant.components import persistent_notification
+from homeassistant.components.frontend.storage import async_user_store
 from homeassistant.components.mobile_app.util import get_notify_service
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import EVENT_AVAILABLE, PANEL_URL, SERVICES
+from .const import EVENT_AVAILABLE, PANEL_URL
+from .services import service_label
 from .storage import LibraryStore
 from .tmdb import TmdbClient, TmdbError
 
 _LOGGER = logging.getLogger(__name__)
+
+_TEXTS = {
+    "de": (
+        "Jetzt bei {services}",
+        "„{title}“ von deiner Merkliste läuft jetzt bei {services}.",
+        "{count} gemerkte Titel laufen jetzt",
+    ),
+    "en": (
+        "Now on {services}",
+        "“{title}” from your watchlist is now on {services}.",
+        "{count} titles from your watchlist are now streaming",
+    ),
+}
+
+
+async def _async_texts(hass: HomeAssistant, user_id: str) -> tuple[str, str, str]:
+    """Return the texts in the language of the user's profile."""
+    profile = (await async_user_store(hass, user_id)).data.get("language") or {}
+    language = (profile.get("language") or hass.config.language).split("-")[0]
+    return _TEXTS.get(language, _TEXTS["en"])
 
 
 async def async_check_watchlists(hass: HomeAssistant, tmdb: TmdbClient, store: LibraryStore) -> None:
     """Compare today's services with the last check and announce titles that had none before."""
     wanted = store.get_watchlists()
     # Other settings give other results; that is not news, so start over silently.
-    settings = [tmdb.region, *sorted(tmdb.services)]
+    # "free" marks checks that include free services, which older versions left out.
+    settings = [tmdb.region, "free", *sorted(tmdb.services)]
     last = store.last_check
     known = last["titles"] if last.get("settings") == settings else {}
     titles = await asyncio.gather(
@@ -47,7 +70,7 @@ async def async_check_watchlists(hass: HomeAssistant, tmdb: TmdbClient, store: L
                     "media_type": media_type,
                     "tmdb_id": tmdb_id,
                     "title": title.get("title") or title.get("name"),
-                    "services": [SERVICES[name] for name in title["services"]],
+                    "services": [service_label(name) for name in title["services"]],
                     "url": f"/{PANEL_URL}/{media_type}/{tmdb_id}",
                 })
     # Saved before sending, so a failing phone does not repeat the message every day.
@@ -62,13 +85,14 @@ async def async_check_watchlists(hass: HomeAssistant, tmdb: TmdbClient, store: L
 
 async def _async_notify(hass: HomeAssistant, user_id: str, items: list[dict[str, Any]]) -> None:
     """Send one message to the user's phones, or show it in Home Assistant if there are none."""
+    one_title, one_message, many_title = await _async_texts(hass, user_id)
     if len(items) == 1:
         item = items[0]
         services = ", ".join(item["services"])
-        title, url = f"Jetzt bei {services}", item["url"]
-        message = f"„{item['title']}“ von deiner Merkliste läuft jetzt bei {services}."
+        title, url = one_title.format(services=services), item["url"]
+        message = one_message.format(title=item["title"], services=services)
     else:
-        title, url = f"{len(items)} gemerkte Titel laufen jetzt", f"/{PANEL_URL}/library"
+        title, url = many_title.format(count=len(items)), f"/{PANEL_URL}/library"
         message = "\n".join(f"{item['title']}: {', '.join(item['services'])}" for item in items)
     sent = False
     for entry in hass.config_entries.async_loaded_entries("mobile_app"):

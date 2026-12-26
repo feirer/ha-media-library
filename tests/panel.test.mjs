@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 globalThis.HTMLElement = class {};
@@ -6,10 +7,12 @@ globalThis.document = { createTreeWalker: () => ({}), createComment: () => ({}) 
 const base = '../custom_components/media_library/frontend/';
 const { discoverQuery, newDiscover, periods } = await import(`${base}discover.js`);
 const { pick, tonightOf } = await import(`${base}home.js`);
+const { ENGLISH, locale, setLanguage, t } = await import(`${base}i18n.js`);
 const { nextBox } = await import(`${base}remote.js`);
 const { select } = await import(`${base}library.js`);
 const { age, lifeFacts, selectTitles } = await import(`${base}person.js`);
-const { airedSeasons } = await import(`${base}parts.js`);
+const { airedSeasons, facts } = await import(`${base}parts.js`);
+setLanguage('de');
 
 test('the choice for tonight only counts for the same day', () => {
   const items = [{ media_type: 'movie', id: 1 }, { media_type: 'tv', id: 2 }];
@@ -79,4 +82,20 @@ test('arrow keys stay in the line sideways and reach the nearest line up and dow
   assert.deepEqual([go('play', 'ArrowRight'), go('play', 'ArrowDown'), go('details', 'ArrowDown')], ['details', 'a1', 'a2']);
   assert.deepEqual([go('a2', 'ArrowRight'), go('a3', 'ArrowRight'), go('a1', 'ArrowLeft')], ['a3', undefined, undefined]);
   assert.deepEqual([go('b2', 'ArrowUp'), go('a2', 'ArrowUp'), go('play', 'ArrowUp'), go('tab', 'ArrowUp')], ['a2', 'play', 'tab', undefined]);
+});
+
+test('every text has an English version, and none is left over', () => {
+  const folder = new URL(base, import.meta.url);
+  const code = readdirSync(folder).filter(name => name.endsWith('.js') && !['i18n.js', 'lit.js'].includes(name)).map(name => readFileSync(new URL(name, folder), 'utf8')).join('\n');
+  const used = new Set([...code.matchAll(/\bt\('([^']+)'/g)].map(match => match[1]));
+  assert.deepEqual([...used].filter(text => !(text in ENGLISH)), []);
+  assert.deepEqual(Object.keys(ENGLISH).filter(text => !used.has(text)), []);
+});
+
+test('German profiles get German, all others English', () => {
+  const item = { media_type: 'movie', vote_average: 8.04 };
+  assert.deepEqual([t('{0} öffnen', 'Netflix'), facts(item), locale()], ['Netflix öffnen', 'Film · ★\u00a08,0', 'de-AT']);
+  setLanguage('en-GB');
+  assert.deepEqual([t('{0} öffnen', 'Netflix'), facts(item)], ['Open Netflix', 'Movie · ★\u00a08.0']);
+  setLanguage('de');
 });

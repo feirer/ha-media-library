@@ -15,7 +15,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import ANDROID_TV_LINKS, DOMAIN, OWNERSHIP, SERVICES, TV_PLATFORMS
+from .const import CONF_DEFAULT_TV, CONF_TV_LIBRARY, CONF_TV_USER, CONF_TVS, DOMAIN, OWNERSHIP, TV_PLATFORMS
+from .services import service_info
 from .storage import empty_flags
 from .tmdb import TmdbClient, TmdbError
 
@@ -48,12 +49,12 @@ def _is_tv_user(request: web.Request) -> bool:
     user = request.get("hass_user")
     if user is None:
         raise web.HTTPUnauthorized()
-    return user.id == _entry_data(request.app["hass"])["tv_user"]
+    return user.id == _entry_data(request.app["hass"])["settings"].get(CONF_TV_USER)
 
 
 def _user_id(request: web.Request) -> str:
     """Return whose library to use: the user's own, or the one chosen for the TV."""
-    library = _entry_data(request.app["hass"])["tv_library"] if _is_tv_user(request) else None
+    library = _entry_data(request.app["hass"])["settings"].get(CONF_TV_LIBRARY) if _is_tv_user(request) else None
     return library or request["hass_user"].id
 
 
@@ -101,10 +102,10 @@ def _summary(item: dict[str, Any], flags: dict[str, Any] | None = None) -> dict[
     return result
 
 
-def _trailer(videos: list[dict[str, Any]]) -> str | None:
-    """Return the YouTube id of the best trailer, German first."""
+def _trailer(videos: list[dict[str, Any]], language: str) -> str | None:
+    """Return the YouTube id of the best trailer, the chosen language first."""
     trailers = [v for v in videos if v.get("site") == "YouTube" and v.get("type") == "Trailer"]
-    trailers.sort(key=lambda v: (v.get("iso_639_1") != "de", not v.get("official")))
+    trailers.sort(key=lambda v: (v.get("iso_639_1") != language, not v.get("official")))
     return trailers[0]["key"] if trailers else None
 
 
@@ -138,7 +139,7 @@ class _View(HomeAssistantView):
             except TmdbError:
                 return {
                     "id": saved["tmdb_id"], "media_type": saved["media_type"],
-                    "title": "Nicht verfügbar", "services": [], "flags": saved,
+                    "title": f"TMDB {saved['tmdb_id']}", "services": [], "flags": saved,
                 }
 
         items = _entry_data(request.app["hass"])["library_store"].get_items(_user_id(request))
@@ -153,21 +154,21 @@ class MediaLibraryConfigView(_View):
 
     async def get(self, request: web.Request) -> web.Response:
         hass = request.app["hass"]
-        tmdb = self.tmdb(request)
+        tmdb, settings = self.tmdb(request), _entry_data(hass)["settings"]
         try:
             genres = await asyncio.gather(tmdb.async_genres("movie"), tmdb.async_genres("tv"))
         except TmdbError:
             genres = ({}, {})
         return self.json({
-            "services": [{"name": name, "app": SERVICES[name], "link": ANDROID_TV_LINKS[name]} for name in tmdb.services],
-            "tvs": _tvs(hass, _entry_data(hass)["tvs"]),
+            "services": [service_info(hass, settings, name) for name in tmdb.services],
+            "tvs": _tvs(hass, settings.get(CONF_TVS, []), settings.get(CONF_DEFAULT_TV)),
             "tv_user": _is_tv_user(request),
             "genres": {"movie": sorted(genres[0]), "tv": sorted(genres[1])},
         })
 
 
-def _tvs(hass: HomeAssistant, configured: list[str]) -> list[dict[str, str]]:
-    """Return the chosen TVs, or every supported one, named after their room."""
+def _tvs(hass: HomeAssistant, configured: list[str], default: str | None) -> list[dict[str, str]]:
+    """Return the chosen TVs, or every supported one, named after their room and the default first."""
     entities, devices, areas = er.async_get(hass), dr.async_get(hass), ar.async_get(hass)
     entity_ids = configured or [
         entry.entity_id
@@ -186,7 +187,7 @@ def _tvs(hass: HomeAssistant, configured: list[str]) -> list[dict[str, str]]:
             # A room can have two devices, such as a TV with a streaming stick.
             name = f"{area.name} · {name}" if any(tv["name"] == area.name for tv in result) else area.name
         result.append({"entity_id": entity_id, "name": name, "platform": entry.platform if entry else None})
-    return result
+    return sorted(result, key=lambda tv: tv["entity_id"] != default)
 
 
 class MediaLibrarySearchView(_View):
@@ -322,15 +323,11 @@ class MediaLibraryHomeView(_View):
             "from_watchlist": bool(ready),
             "suggestions": suggestions,
             "rows": [
-                {"id": row_id, "title": title, "items": items[:_ROW_LENGTH]}
-                for row_id, title, items in (
-                    ("watchlist", "Merkliste, jetzt streambar", ready),
-                    ("popular", "Beliebt bei deinen Diensten", popular),
-                    ("new", "Neu erschienen", new),
-                    ("similar", f"Weil du „{last_seen['title']}“ gesehen hast" if last_seen else "", related),
-                )
+                {"id": row_id, "items": items[:_ROW_LENGTH]}
+                for row_id, items in (("watchlist", ready), ("popular", popular), ("new", new), ("similar", related))
                 if items
             ],
+            "last_seen": last_seen and last_seen["title"],
         })
 
 
@@ -392,7 +389,7 @@ class MediaLibraryItemView(_View):
                 for season in details.get("seasons", [])
                 if season["season_number"] > 0
             ],
-            "trailer": _trailer(details.get("videos", {}).get("results", [])),
+            "trailer": _trailer(details.get("videos", {}).get("results", []), tmdb.language),
             "providers": providers,
             "related": self.summaries(
                 request, [{"media_type": media_type, **item} for item in (related[0] or related[1])[:_ROW_LENGTH]]

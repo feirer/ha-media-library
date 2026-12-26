@@ -6,28 +6,93 @@
         "description": "Gib einen persönlichen TMDB-v3-API-Key ein. Er wird nur von Home Assistant gespeichert.",
         "data": {
           "tmdb_api_key": "TMDB API-Key",
-          "region": "Ländercode"
+          "region": "Land",
+          "language": "Sprache für Titel und Beschreibungen"
+        },
+        "data_description": {
+          "region": "Bestimmt, welche Streaming-Dienste es gibt und was dort läuft."
+        }
+      },
+      "reconfigure": {
+        "title": "TMDB-Schlüssel ersetzen",
+        "data": {
+          "tmdb_api_key": "TMDB API-Key"
         }
       }
+    },
+    "error": {
+      "invalid_auth": "TMDB akzeptiert diesen Schlüssel nicht. Verwende den „API-Schlüssel“, nicht das längere „API-Lesezugriffstoken“.",
+      "cannot_connect": "TMDB ist nicht erreichbar. Bitte versuche es noch einmal."
+    },
+    "abort": {
+      "already_configured": "Media Library ist bereits eingerichtet.",
+      "reconfigure_successful": "Der Schlüssel wurde ersetzt."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Media Library",
+        "menu_options": {
+          "region": "Land und Sprache",
+          "services": "Streaming-Dienste",
+          "tvs": "Fernseher und TV-Modus",
+          "notifications": "Benachrichtigungen"
+        }
+      },
+      "region": {
+        "title": "Land und Sprache",
         "data": {
           "region": "Land",
-          "services": "Streaming-Dienste",
+          "language": "Sprache für Titel und Beschreibungen"
+        },
+        "data_description": {
+          "region": "Bestimmt, welche Streaming-Dienste es gibt und was dort läuft. Prüfe nach einer Änderung deine Dienste.",
+          "language": "Die Seite selbst richtet sich nach der Sprache im Home-Assistant-Profil jedes Benutzers (Deutsch oder Englisch)."
+        }
+      },
+      "services": {
+        "title": "Streaming-Dienste",
+        "data": {
+          "services": "Deine Dienste"
+        },
+        "data_description": {
+          "services": "Alle Dienste deines Landes laut TMDB und JustWatch, die bekanntesten zuerst. Tippe, um zu suchen. Die Reihenfolge hier ist auch die der Knöpfe."
+        }
+      },
+      "tvs": {
+        "title": "Fernseher und TV-Modus",
+        "data": {
           "tvs": "Fernseher",
-          "notify": "Benachrichtigen, wenn gemerkte Titel verfügbar werden",
+          "default_tv": "Standard-Fernseher",
           "tv_user": "Benutzer für den TV-Modus",
           "tv_library": "Bibliothek auf dem Fernseher"
         },
         "data_description": {
           "tvs": "Leer lassen, um alle LG-webOS-Fernseher und Geräte mit Android TV Remote zu verwenden. Die Räume kommen aus den Bereichen in Home Assistant.",
-          "notify": "Prüft einmal am Tag gegen 17 Uhr, ob ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft, und meldet es auf deinem Handy.",
+          "default_tv": "Vorausgewählt, bis jemand auf seinem Gerät einen anderen wählt.",
           "tv_user": "Dieser Benutzer bekommt die Seite immer im TV-Modus, bedienbar mit der Fernbedienung. Am besten ein eigener Benutzer ohne Administratorrechte.",
           "tv_library": "Wessen Merkliste und Verlauf der TV-Benutzer sieht und ändert. Leer lassen für seine eigene."
+        },
+        "sections": {
+          "lg_apps": {
+            "name": "LG: Namen der Apps",
+            "description": "So heißt die App des Dienstes auf dem Fernseher. Schalte ihn ein, um aus seinen Apps zu wählen. Ohne Namen zeigt die Seite den Dienst, aber keinen Knopf zum Öffnen."
+          },
+          "android_links": {
+            "name": "Android TV und Google TV: Links",
+            "description": "Der Link, der die App des Dienstes öffnet. Ohne Link zeigt die Seite den Dienst, aber keinen Knopf zum Öffnen."
+          }
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "data": {
+          "notify": "Benachrichtigen, wenn gemerkte Titel verfügbar werden",
+          "notify_time": "Uhrzeit der täglichen Prüfung"
+        },
+        "data_description": {
+          "notify": "Meldet auf deinem Handy, wenn ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft."
         }
       }
     }

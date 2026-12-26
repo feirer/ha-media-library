@@ -6,28 +6,93 @@
         "description": "Enter a personal TMDB v3 API key. It is stored only by Home Assistant.",
         "data": {
           "tmdb_api_key": "TMDB API key",
-          "region": "Country code"
+          "region": "Country",
+          "language": "Language of titles and descriptions"
+        },
+        "data_description": {
+          "region": "Decides which streaming services exist and what they offer."
+        }
+      },
+      "reconfigure": {
+        "title": "Replace the TMDB API key",
+        "data": {
+          "tmdb_api_key": "TMDB API key"
         }
       }
+    },
+    "error": {
+      "invalid_auth": "TMDB does not accept this key. Use the \"API key\", not the longer \"API read access token\".",
+      "cannot_connect": "TMDB cannot be reached. Please try again."
+    },
+    "abort": {
+      "already_configured": "Media Library is already set up.",
+      "reconfigure_successful": "The key was replaced."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Media Library",
+        "menu_options": {
+          "region": "Country and language",
+          "services": "Streaming services",
+          "tvs": "TVs and TV mode",
+          "notifications": "Notifications"
+        }
+      },
+      "region": {
+        "title": "Country and language",
         "data": {
           "region": "Country",
-          "services": "Streaming services",
+          "language": "Language of titles and descriptions"
+        },
+        "data_description": {
+          "region": "Decides which streaming services exist and what they offer. Check your services after changing it.",
+          "language": "The page itself follows the language in each user's Home Assistant profile (German or English)."
+        }
+      },
+      "services": {
+        "title": "Streaming services",
+        "data": {
+          "services": "Your services"
+        },
+        "data_description": {
+          "services": "All services in your country according to TMDB and JustWatch, best known first. Start typing to search. The order here is the order of the buttons."
+        }
+      },
+      "tvs": {
+        "title": "TVs and TV mode",
+        "data": {
           "tvs": "TVs",
-          "notify": "Notify about saved titles",
+          "default_tv": "Default TV",
           "tv_user": "User of the TV mode",
           "tv_library": "Library shown on the TV"
         },
         "data_description": {
           "tvs": "Leave empty to use every LG webOS TV and Android TV Remote device. Rooms come from the areas in Home Assistant.",
-          "notify": "Checks once a day in the late afternoon and tells you when a title on your watchlist starts streaming on one of your services.",
+          "default_tv": "Preselected until someone chooses another one on their device.",
           "tv_user": "This user always gets the page in TV mode, for operation with a remote. Best a separate user without administrator rights.",
           "tv_library": "Whose watchlist and history the TV user sees and changes. Leave empty for the user's own."
+        },
+        "sections": {
+          "lg_apps": {
+            "name": "LG: names of the apps",
+            "description": "The name of each service's app on the TV. Turn the TV on to choose from its apps. Without a name the page shows the service, but no button to open it."
+          },
+          "android_links": {
+            "name": "Android TV and Google TV: links",
+            "description": "The link that opens each service's app. Without a link the page shows the service, but no button to open it."
+          }
+        }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "data": {
+          "notify": "Notify about saved titles",
+          "notify_time": "Time of the daily check"
+        },
+        "data_description": {
+          "notify": "Tells you on your phone when a title on your watchlist starts streaming on one of your services."
         }
       }
     }

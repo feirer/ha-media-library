@@ -37,6 +37,7 @@ async def _save(hass_client, **flags):
 
 
 async def test_announces_once_when_a_title_arrives(hass, hass_client, aioclient_mock, messages):
+    hass.config.language = "de"
     entry = await _setup(hass)
     events = async_capture_events(hass, EVENT_AVAILABLE)
     await _save(hass_client, watchlist=True)
@@ -75,7 +76,7 @@ async def test_message_goes_to_the_phones_of_the_right_user(
     await _save(hass_client, watchlist=True)
     await _check(hass, entry, aioclient_mock)
     await _check(hass, entry, aioclient_mock, "Amazon Prime Video")
-    assert [c.data["title"] for c in mine] == ["Jetzt bei Prime Video"]
+    assert [c.data["title"] for c in mine] == ["Now on Prime Video"]
     assert mine[0].data["data"]["url"] == "/film-serien/movie/1"
     assert not other and not messages
 

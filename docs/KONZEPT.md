@@ -14,7 +14,7 @@ Diese Punkte sind Empfehlungen, denen nicht widersprochen wurde:
 - Poster zeigen Titel und Anbieter.
 - „Gesehen“ gilt bei Serien pro Staffel, nicht pro Episode.
 - Ein Titel kann Blu-ray und digital zugleich sein.
-- Dienste vorerst: Netflix, Prime Video, Disney+.
+- Dienste: frei wählbar aus allen, die TMDB für das Land kennt, auch kostenlose.
 - Der TV nutzt einen eigenen HA-Benutzer ohne Adminrechte, dem eine Bibliothek zugewiesen wird.
 
 ## Seitenstruktur
@@ -61,7 +61,9 @@ Diese Punkte sind Empfehlungen, denen nicht widersprochen wurde:
 
 ### Einstellungen
 
-- Land, Dienste, Fernseher je Raum und Bibliothek des TV-Benutzers im normalen HA-Dialog.
+- Im normalen HA-Dialog in vier Gruppen: Land und Sprache, Dienste, Fernseher und TV-Modus, Benachrichtigungen.
+- Je Dienst der App-Name für LG und der Link für Android TV. Fehlt er, gibt es keinen Knopf zum Öffnen.
+- Oberfläche auf Deutsch oder Englisch nach dem HA-Profil, Titel und Beschreibungen in einer eigenen Sprache.
 
 TMDB und JustWatch werden in der Fußzeile als Quelle genannt.
 
@@ -111,6 +113,7 @@ Technik: Lit als mitgelieferte Datei, ohne Build-Schritt. Farben, Radien und Abs
 6. **Entdecken und Suche.**
 7. **Kleine Karte für „Fluvy · Zuhause“:** der Vorschlag für heute Abend. Sie ersetzt die alte Karte.
 8. **TV-Modus** unter `/film-serien/screen`, oder immer für den TV-Benutzer aus den Einstellungen. Apps startet Home Assistant über „Android TV Remote“. Auf einem echten Google-TV-Gerät noch zu testen.
+9. **Einstellungen und Englisch:** alle Dienste des Landes, App-Namen, Gruppen, zweite Sprache.
 
 Bewusst weggelassen: gemeinsame Listen mehrerer Benutzer, Episoden, Wake-on-LAN fürs Schlafzimmer,
 eine Suche nach Netflix-Nummern.

@@ -75,21 +75,36 @@ async def test_failed_lookup_is_not_cached(hass, hass_client, aioclient_mock):
     await client.post("/api/media_library/item/movie/1", json={"watchlist": True})
     aioclient_mock.get(f"{API}/movie/1", status=500)
     items = (await (await client.get("/api/media_library/items")).json())["items"]
-    assert items[0]["title"] == "Nicht verfügbar"
+    assert items[0]["title"] == "TMDB 1"
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{API}/movie/1", json={"id": 1, "title": "Film"})
     items = (await (await client.get("/api/media_library/items")).json())["items"]
     assert items[0]["title"] == "Film"
 
 
-async def test_config_flow_stores_region(hass):
+async def test_config_flow_checks_the_key(hass, aioclient_mock):
     assert await async_setup_component(hass, "http", {})
     flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(
-        flow["flow_id"], {"tmdb_api_key": "test", "region": "DE"}
-    )
+    answers = {"tmdb_api_key": "test", "region": "DE", "language": "en"}
+    for status, error in ((401, {"tmdb_api_key": "invalid_auth"}), (500, {"base": "cannot_connect"})):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(f"{API}/configuration", status=status)
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], answers)
+        assert result["errors"] == error
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{API}/configuration", json={})
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], answers)
     assert result["type"] == "create_entry"
-    assert result["data"]["region"] == "DE"
+    assert result["data"] == answers
+
+    entry = result["result"]
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"tmdb_api_key": "new"})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data == {**answers, "tmdb_api_key": "new"}
 
 
 async def test_reload_keeps_card_and_api(hass, hass_client):
@@ -97,9 +112,9 @@ async def test_reload_keeps_card_and_api(hass, hass_client):
     client = await hass_client()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert (await client.get("/media_library/media-library-card.js")).status == 200
-    assert (await client.get("/media_library/0.6.0/panel.js")).status == 200
-    assert (await client.get("/media_library/0.6.0/loader.js")).status == 200
-    assert "/media_library/0.6.0/loader.js" in hass.data["frontend_extra_module_url"].urls
+    assert (await client.get("/media_library/0.7.0/panel.js")).status == 200
+    assert (await client.get("/media_library/0.7.0/loader.js")).status == 200
+    assert "/media_library/0.7.0/loader.js" in hass.data["frontend_extra_module_url"].urls
     assert (await client.get("/media_library/tmdb.svg")).status == 200
     assert (await client.get("/api/media_library/items")).status == 200
     assert "film-serien" in hass.data["frontend_panels"]
@@ -269,13 +284,38 @@ async def test_options_change_services_and_tvs(hass, hass_client, aioclient_mock
     hass.states.async_set("media_player.tv", "on", {"friendly_name": "Wohnzimmer"})
     for media_type in ("movie", "tv"):
         aioclient_mock.get(f"{API}/genre/{media_type}/list", json={"genres": [{"id": 1, "name": "Drama"}]})
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
-    await hass.config_entries.options.async_configure(
-        flow["flow_id"], {"region": "DE", "services": ["Netflix"], "tvs": ["media_player.tv"]}
-    )
-    await hass.async_block_till_done()
+        aioclient_mock.get(f"{API}/watch/providers/{media_type}", json=PROVIDERS)
+
+    async def change(step, answers):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        form = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": step})
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], answers)
+        assert result["type"] == "create_entry"
+        await hass.async_block_till_done()
+        return form["data_schema"].schema
+
+    await change("region", {"region": "DE", "language": "en"})
+    form = await change("services", {"services": ["Netflix", "Joyn", "WOW"]})
+    # Chosen and usual services stay available; plans with ads are part of their service.
+    assert [o["value"] for o in form["services"].config["options"]] == ["Disney Plus", "Netflix", "Amazon Prime Video"]
+    await change("notifications", {"notify": False, "notify_time": "09:30:00"})
+    await change("tvs", {
+        "tvs": ["media_player.tv"], "default_tv": "media_player.tv",
+        "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {"Joyn": "https://joyn.example"},
+    })
+    # A cleared field is really cleared, the other groups stay.
+    await change("tvs", {"tvs": ["media_player.tv"], "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {}})
+    assert entry.options == {
+        "region": "DE", "language": "en", "services": ["Netflix", "Joyn", "WOW"], "notify": False, "notify_time": "09:30:00",
+        "tvs": ["media_player.tv"], "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {},
+    }
+    assert hass.data["frontend_panels"]["film-serien"].sidebar_title == "Movies & Series"
     config = await (await (await hass_client()).get("/api/media_library/config")).json()
-    assert config["services"] == [{"name": "Netflix", "app": "Netflix", "link": "netflix://"}]
+    assert config["services"] == [
+        {"name": "Netflix", "label": "Netflix", "app": "Netflix", "link": "netflix://"},
+        {"name": "Joyn", "label": "Joyn", "app": "Joyn TV", "link": None},
+        {"name": "WOW", "label": "WOW", "app": None, "link": None},
+    ]
     assert config["tvs"] == [{"entity_id": "media_player.tv", "name": "Wohnzimmer", "platform": None}]
     assert config["genres"] == {"movie": ["Drama"], "tv": ["Drama"]}
 

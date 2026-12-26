@@ -1,4 +1,5 @@
 import { MediaLibraryApp } from './app.js';
+import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
 import { styles } from './styles.js';
 import { discoverView, loadDiscover, newDiscover } from './discover.js';
@@ -37,7 +38,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
     return this.screen ? tvs.find(tv => tv.platform === 'androidtv_remote') || tvs[0] || null : super.target;
   }
   playTrailer(id) {
-    if (this.screen) this.launch({ app: 'YouTube', link: `https://www.youtube.com/watch?v=${id}` }, this.target);
+    if (this.screen) this.launch({ label: 'YouTube', link: `https://www.youtube.com/watch?v=${id}` }, this.target);
     else { this.trailer = id; this.requestUpdate(); }
   }
   async start() {
@@ -163,20 +164,20 @@ class MediaLibraryPanel extends MediaLibraryApp {
     const tab = (name, label) => html`<a href="${BASE}${name && `/${name}`}" aria-current=${view === name ? 'page' : nothing}>${label}</a>`;
     return html`<div class="app ${this.screen ? 'tv' : ''}" @click=${this._click} @keydown=${e => { if (e.key === 'Escape') this._closeMenus(); }}>
       <header>
-        ${isDetail && !this.screen ? html`<button class="round" aria-label="Zurück" @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
+        ${isDetail && !this.screen ? html`<button class="round" aria-label=${t('Zurück')} @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
         ${!isDetail && !this.screen && (this.narrow || this.hass.dockedSidebar === 'always_hidden')
-          ? html`<button class="round" aria-label="Menü" @click=${() => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true }))}>${icon('menu')}</button>` : nothing}
-        <nav aria-label="Film & Serien">${this.screen
-          ? html`${tab('', 'Heute Abend')}${tab('library', 'Merkliste')}${tab('discover', 'Entdecken')}${tab('search', 'Suche')}`
-          : html`${tab('', 'Heute Abend')}${tab('discover', 'Entdecken')}${tab('library', 'Bibliothek')}`}</nav>
-        ${this.screen ? nothing : html`<a class="round" href="${BASE}/search" aria-label="Suche" aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>`}
+          ? html`<button class="round" aria-label=${t('Menü')} @click=${() => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true }))}>${icon('menu')}</button>` : nothing}
+        <nav aria-label=${t('Film & Serien')}>${this.screen
+          ? html`${tab('', t('Heute Abend'))}${tab('library', t('Merkliste'))}${tab('discover', t('Entdecken'))}${tab('search', t('Suche'))}`
+          : html`${tab('', t('Heute Abend'))}${tab('discover', t('Entdecken'))}${tab('library', t('Bibliothek'))}`}</nav>
+        ${this.screen ? nothing : html`<a class="round" href="${BASE}/search" aria-label=${t('Suche')} aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>`}
       </header>
       <main tabindex="-1">${(views[view] || homeView)(this, view, id)}</main>
       <footer><a href="https://www.themoviedb.org" target="_blank" rel="noopener"><img src="/media_library/tmdb.svg" alt="TMDB"></a>
-        <p>Filmdaten und Bilder von TMDB, Verfügbarkeit von <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.
+        <p>${t('Filmdaten und Bilder von TMDB, Verfügbarkeit von')} <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.
           <span lang="en">This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p></footer>
       ${this.trailer ? html`<dialog id="trailer" aria-label="Trailer" @close=${() => { this.trailer = null; this.requestUpdate(); }}>
-        <form method="dialog"><button class="round" aria-label="Trailer schließen">${icon('close')}</button></form>
+        <form method="dialog"><button class="round" aria-label=${t('Trailer schließen')}>${icon('close')}</button></form>
         <iframe src="https://www.youtube-nocookie.com/embed/${this.trailer}?autoplay=1" title="Trailer" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </dialog>` : nothing}
     </div>`;

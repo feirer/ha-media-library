@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable
 from time import monotonic
 from typing import Any
@@ -11,32 +12,38 @@ from aiohttp import ClientError, ClientResponseError, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import TMDB_API_BASE
+from .const import DEFAULT_LANGUAGE, TMDB_API_BASE
 
 _CACHE_TTL = 24 * 60 * 60
 _CACHE_SIZE = 1000
 _TIMEOUT = ClientTimeout(total=15)
+# Offers inside another service, plans with ads and shops that only rent or sell.
+_NOT_A_SERVICE = re.compile(r"\b(ama?zon|apple tv|roku) .*channel\s*$| with ads$| store$|^amazon video$|^google play movies$", re.IGNORECASE)
+_STREAMING = ("flatrate", "free", "ads")
 
 
 class TmdbClient:
     """Read catalogue data and JustWatch-sourced provider availability from TMDB."""
 
-    def __init__(self, hass: HomeAssistant, *, api_key: str, region: str, services: list[str]) -> None:
+    def __init__(self, hass: HomeAssistant, *, api_key: str, region: str, services: list[str], language: str = DEFAULT_LANGUAGE) -> None:
         self._session = async_get_clientsession(hass)
         self._api_key = api_key
         self.region = region.upper()
         self.services = services
+        self.language = language
         self._cache: dict[tuple[Any, ...], tuple[float, Any]] = {}
         # TMDB allows roughly 40 requests per second; a large library would exceed that at once.
         self._limit = asyncio.Semaphore(4)
 
     async def _get(self, path: str, **params: Any) -> dict[str, Any]:
-        query = {"api_key": self._api_key, "language": "de-DE", **params}
+        query = {"api_key": self._api_key, "language": "de-DE" if self.language == "de" else self.language, **params}
         try:
             async with self._session.get(f"{TMDB_API_BASE}{path}", params=query, timeout=_TIMEOUT) as response:
                 response.raise_for_status()
                 return await response.json()
         except ClientResponseError as err:
+            if err.status == 401:
+                raise TmdbAuthError("TMDB rejected the API key") from err
             raise TmdbError(f"TMDB request failed ({err.status})") from err
         except (ClientError, TimeoutError) as err:
             raise TmdbError("TMDB is not reachable") from err
@@ -59,9 +66,23 @@ class TmdbClient:
 
     def service_names(self, providers: dict[str, Any]) -> list[str]:
         """Return the user's services that stream a title, given its regional provider data."""
-        names = [provider["provider_name"] for provider in providers.get("flatrate", [])]
-        # Prefix match, because plans with ads are listed as "Netflix Standard with Ads" and the like.
-        return [service for service in self.services if any(name.startswith(service) for name in names)]
+        names = [provider["provider_name"] for kind in _STREAMING for provider in providers.get(kind, [])]
+        return [service for service in self.services if any(_belongs_to(name, service) for name in names)]
+
+    async def async_check_key(self) -> None:
+        """Raise TmdbAuthError if TMDB does not accept the API key."""
+        await self._get("/configuration")
+
+    async def async_providers(self) -> list[str]:
+        """Return the streaming services of the region, best known first."""
+        pages = await asyncio.gather(
+            *(self._get_cached(f"/watch/providers/{t}", watch_region=self.region) for t in ("movie", "tv"))
+        )
+        ranks = {
+            provider["provider_name"]: provider.get("display_priorities", {}).get(self.region, 999)
+            for page in pages for provider in page.get("results", [])
+        }
+        return sorted((name for name in ranks if not _NOT_A_SERVICE.search(name)), key=lambda n: (ranks[n], n))
 
     async def async_search(self, query: str, *, page: int = 1) -> list[dict[str, Any]]:
         """Search movies and TV series together; excludes people/results without media."""
@@ -73,7 +94,7 @@ class TmdbClient:
         return await self._get(
             f"/{media_type}/{tmdb_id}",
             append_to_response="credits,recommendations,similar,videos,watch/providers",
-            include_video_language="de,en",
+            include_video_language=f"{self.language},en",
         )
 
     async def async_basics(self, media_type: str, tmdb_id: int, *, fresh: bool = False) -> dict[str, Any]:
@@ -113,7 +134,7 @@ class TmdbClient:
         return "|".join(
             str(provider["provider_id"])
             for provider in data.get("results", [])
-            if provider["provider_name"].startswith(service)
+            if _belongs_to(provider["provider_name"], service)
         )
 
     async def async_discover(
@@ -136,7 +157,7 @@ class TmdbClient:
                 "page": page,
                 "include_adult": "false",
                 "watch_region": self.region,
-                "with_watch_monetization_types": "flatrate",
+                "with_watch_monetization_types": "|".join(_STREAMING),
                 "sort_by": {
                     "popular": "popularity.desc",
                     "rating": "vote_average.desc",
@@ -180,5 +201,14 @@ class TmdbClient:
         }
 
 
+def _belongs_to(name: str, service: str) -> bool:
+    """Match a service and its plans with ads, such as "Netflix Standard with Ads", but not "WOW Presents Plus" for "WOW"."""
+    return name == service or (name.startswith(f"{service} ") and name.endswith(" with Ads"))
+
+
 class TmdbError(RuntimeError):
     """A TMDB request could not be completed."""
+
+
+class TmdbAuthError(TmdbError):
+    """TMDB does not accept the API key."""

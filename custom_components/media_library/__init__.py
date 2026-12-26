@@ -12,20 +12,22 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .api import async_register_views
 from .const import (
+    CONF_LANGUAGE,
     CONF_NOTIFY,
+    CONF_NOTIFY_TIME,
     CONF_REGION,
     CONF_SERVICES,
     CONF_TMDB_API_KEY,
-    CONF_TV_LIBRARY,
-    CONF_TV_USER,
-    CONF_TVS,
+    DEFAULT_LANGUAGE,
+    DEFAULT_NOTIFY_TIME,
     DEFAULT_REGION,
+    DEFAULT_SERVICES,
     DOMAIN,
     PANEL_URL,
-    SERVICES,
 )
 from .storage import LibraryStore
 from .tmdb import TmdbClient
@@ -35,19 +37,19 @@ from .watcher import async_check_watchlists
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Media Library from a config entry."""
     settings = {**entry.data, **entry.options}
+    language = settings.get(CONF_LANGUAGE, DEFAULT_LANGUAGE)
     library_store = LibraryStore(hass)
     await library_store.async_load()
     tmdb = TmdbClient(
         hass,
         api_key=entry.data[CONF_TMDB_API_KEY],
         region=settings.get(CONF_REGION, DEFAULT_REGION),
-        services=settings.get(CONF_SERVICES) or list(SERVICES),
+        services=settings.get(CONF_SERVICES) or list(DEFAULT_SERVICES),
+        language=language,
     )
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "tmdb": tmdb,
-        "tvs": settings.get(CONF_TVS, []),
-        "tv_user": settings.get(CONF_TV_USER),
-        "tv_library": settings.get(CONF_TV_LIBRARY),
+        "settings": settings,
         "library_store": library_store,
     }
     # The version is part of the path, so browsers never mix files of two versions.
@@ -71,7 +73,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         frontend_url_path=PANEL_URL,
         webcomponent_name="media-library-panel",
-        sidebar_title="Film & Serien",
+        # Home Assistant has one name for all users, so it follows the language of the titles.
+        sidebar_title="Film & Serien" if language == "de" else "Movies & Series",
         sidebar_icon="mdi:movie-open-outline",
         module_url=f"{static_url}/panel.js",
     )
@@ -84,9 +87,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async def check(_now: datetime) -> None:
             await async_check_watchlists(hass, tmdb, library_store)
 
-        # In time for the evening; the random minute keeps installations from asking TMDB all at once.
+        time = dt_util.parse_time(settings.get(CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME))
+        # The random second keeps installations from asking TMDB all at once.
         entry.async_on_unload(
-            async_track_time_change(hass, check, hour=17, minute=randrange(60), second=randrange(60))
+            async_track_time_change(hass, check, hour=time.hour, minute=time.minute, second=randrange(60))
         )
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
