@@ -1,5 +1,8 @@
 """Tests for the API, settings, stored flags and reloading."""
 
+import json
+from pathlib import Path
+
 import pytest
 from homeassistant import config_entries
 from homeassistant.components import frontend
@@ -11,6 +14,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 from custom_components.media_library.const import DOMAIN
 
 API = "https://api.themoviedb.org/3"
+VERSION = json.loads((Path(__file__).parents[1] / "custom_components/media_library/manifest.json").read_text())["version"]
 
 
 PROVIDERS = {"results": [
@@ -112,9 +116,9 @@ async def test_reload_keeps_card_and_api(hass, hass_client):
     client = await hass_client()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert (await client.get("/media_library/media-library-card.js")).status == 200
-    assert (await client.get("/media_library/0.8.0/panel.js")).status == 200
-    assert (await client.get("/media_library/0.8.0/loader.js")).status == 200
-    assert "/media_library/0.8.0/loader.js" in hass.data["frontend_extra_module_url"].urls
+    assert (await client.get(f"/media_library/{VERSION}/panel.js")).status == 200
+    assert (await client.get(f"/media_library/{VERSION}/loader.js")).status == 200
+    assert f"/media_library/{VERSION}/loader.js" in hass.data["frontend_extra_module_url"].urls
     assert (await client.get("/media_library/tmdb.svg")).status == 200
     assert (await client.get("/api/media_library/items")).status == 200
     assert "film-serien" in hass.data["frontend_panels"]
