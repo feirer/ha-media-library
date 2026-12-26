@@ -28,7 +28,7 @@ async def _check(hass, entry, aioclient_mock, *services, status=200):
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{API}/movie/1", status=status, json={"id": 1, "title": "Film", "watch/providers": _on(*services)})
     data = hass.data[DOMAIN][entry.entry_id]
-    await watcher.async_check_watchlists(hass, data["tmdb"], data["library_store"])
+    await watcher.async_check_titles(hass, data["tmdb"], data["library_store"], data["settings"])
     await hass.async_block_till_done()
 
 
@@ -88,13 +88,44 @@ async def test_runs_once_a_day_unless_switched_off(hass, freezer, monkeypatch, e
     async def check(*args):
         seen.append(args)
 
-    monkeypatch.setattr("custom_components.media_library.async_check_watchlists", check)
+    monkeypatch.setattr("custom_components.media_library.async_check_titles", check)
     monkeypatch.setattr("custom_components.media_library.randrange", lambda _end: 30)
     day = dt_util.now().replace(minute=30, second=31, microsecond=0) + timedelta(days=1)
     freezer.move_to(day.replace(hour=12))
-    await _setup(hass, options={"notify": enabled})
+    await _setup(hass, options={"notify": False, "notify_seasons": enabled})
     for hour in (16, 17, 18):
         freezer.move_to(day.replace(hour=hour))
         async_fire_time_changed(hass, day.replace(hour=hour))
         await hass.async_block_till_done()
     assert len(seen) == calls
+
+
+async def test_new_season_is_announced_once_to_those_who_saw_the_series(hass, hass_client, aioclient_mock, messages):
+    entry = await _setup(hass)
+    data = hass.data[DOMAIN][entry.entry_id]
+    client = await hass_client()
+
+    async def check(*dates, status=200):
+        aioclient_mock.clear_requests()
+        seasons = [{"season_number": 0, "air_date": "2020-01-01"}]
+        seasons += [{"season_number": i, "air_date": d} for i, d in enumerate(dates, 1)]
+        for tmdb_id in (1, 2):
+            aioclient_mock.get(f"{API}/tv/{tmdb_id}", status=status, json={
+                "id": tmdb_id, "name": f"Serie {tmdb_id}", "seasons": seasons, "watch/providers": _on("Netflix"),
+            })
+        await watcher.async_check_titles(hass, data["tmdb"], data["library_store"], data["settings"])
+        await hass.async_block_till_done()
+
+    await client.post("/api/media_library/item/tv/1", json={"seasons": [1]})
+    await client.post("/api/media_library/item/tv/2", json={"watchlist": True})
+    await check("2020-01-01", "2999-01-01", None)
+    await check(status=500)
+    assert not messages
+    await check("2020-01-01", "2021-01-01", None)
+    await check("2020-01-01", "2021-01-01", None)
+    assert [(m["title"], m["message"]) for m in messages.values()] == [
+        ("New season: Serie 1", "Season 2 is out. The series is on Netflix.")
+    ]
+    data["settings"]["notify_seasons"] = False
+    await check("2020-01-01", "2021-01-01", "2022-01-01")
+    assert len(messages) == 1

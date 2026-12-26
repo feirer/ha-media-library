@@ -110,6 +110,16 @@ export class MediaLibraryApp extends LitElement {
     }
   }
 
+  /** Start the scene chosen for the TV, together with a service if there is one to open. */
+  async movieNight(tv, service) {
+    if (service) this.launch(service, tv);
+    try {
+      await this.hass.callService(tv.movie_night.split('.')[0], 'turn_on', {}, { entity_id: tv.movie_night }, false);
+    } catch {
+      this.notify(t('{0} konnte nicht gestartet werden.', t('Filmabend')));
+    }
+  }
+
   go(href) {
     history.pushState(null, '', href);
     window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));

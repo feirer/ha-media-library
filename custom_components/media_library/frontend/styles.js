@@ -58,7 +58,8 @@ dl,dd{margin:0}dl{display:grid;gap:14px}dt{color:var(--soft);font-size:13px}dd{l
 @media(hover:hover){.person:hover .name{text-decoration:underline}.art img{transition:transform .2s}.poster:hover img{transform:scale(1.03)}}@media(prefers-reduced-motion:reduce){.art img{transition:none}}
 .badge{position:absolute;top:8px;right:8px;display:flex;padding:5px;border-radius:50%;background:rgb(10 10 12/.78);color:#fff;--mdc-icon-size:16px}.badge ha-icon{--mdc-icon-size:16px}
 .name{font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.sub{color:var(--soft);font-size:13px;line-height:1.4}.poster .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--soft);font-size:13px;line-height:1.4}.poster .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.poster .note{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+  .tip{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px}.tip p{flex:1 1 260px;margin:0;line-height:1.5;overflow-wrap:anywhere}
 .current .art{outline:3px solid var(--accent);outline-offset:-3px}
 .person{border-radius:var(--small);display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}.person img,.person .noart{width:min(100%,104px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%;margin-bottom:8px;background:var(--card)}
 .filters,.chips{display:flex;flex-wrap:wrap;gap:8px}.filters{gap:8px 16px}

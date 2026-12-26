@@ -15,7 +15,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_DEFAULT_TV, CONF_TV_LIBRARY, CONF_TV_USER, CONF_TVS, DOMAIN, OWNERSHIP, TV_PLATFORMS
+from .const import (
+    CONF_DEFAULT_TV,
+    CONF_MOVIE_NIGHT,
+    CONF_TV_LIBRARY,
+    CONF_TV_USER,
+    CONF_TVS,
+    DOMAIN,
+    OWNERSHIP,
+    TV_PLATFORMS,
+)
 from .services import service_info
 from .storage import empty_flags
 from .tmdb import TmdbClient, TmdbError
@@ -26,6 +35,8 @@ _CHANGES = vol.Schema(
         vol.Optional("watched"): bool,
         vol.Optional("ownership"): vol.All([vol.In(OWNERSHIP)], lambda v: sorted(set(v))),
         vol.Optional("seasons"): vol.All([vol.All(int, vol.Range(min=1))], lambda v: sorted(set(v))),
+        # The page can only dismiss a tip; giving one is an action.
+        vol.Optional("tip"): None,
     }
 )
 _ROW_LENGTH = 20
@@ -161,16 +172,16 @@ class MediaLibraryConfigView(_View):
             genres = ({}, {})
         return self.json({
             "services": [service_info(hass, settings, name) for name in tmdb.services],
-            "tvs": _tvs(hass, settings.get(CONF_TVS, []), settings.get(CONF_DEFAULT_TV)),
+            "tvs": tvs(hass, settings),
             "tv_user": _is_tv_user(request),
             "genres": {"movie": sorted(genres[0]), "tv": sorted(genres[1])},
         })
 
 
-def _tvs(hass: HomeAssistant, configured: list[str], default: str | None) -> list[dict[str, str]]:
+def tvs(hass: HomeAssistant, settings: dict[str, Any]) -> list[dict[str, str | None]]:
     """Return the chosen TVs, or every supported one, named after their room and the default first."""
     entities, devices, areas = er.async_get(hass), dr.async_get(hass), ar.async_get(hass)
-    entity_ids = configured or [
+    entity_ids = settings.get(CONF_TVS) or [
         entry.entity_id
         for entry in entities.entities.values()
         if entry.platform in TV_PLATFORMS and entry.domain == "media_player" and not entry.disabled_by
@@ -186,8 +197,13 @@ def _tvs(hass: HomeAssistant, configured: list[str], default: str | None) -> lis
         if area:
             # A room can have two devices, such as a TV with a streaming stick.
             name = f"{area.name} · {name}" if any(tv["name"] == area.name for tv in result) else area.name
-        result.append({"entity_id": entity_id, "name": name, "platform": entry.platform if entry else None})
-    return sorted(result, key=lambda tv: tv["entity_id"] != default)
+        scene = settings.get(CONF_MOVIE_NIGHT, {}).get(entity_id)
+        result.append({
+            "entity_id": entity_id, "name": name, "platform": entry.platform if entry else None,
+            # A deleted scene must not leave a button that does nothing.
+            "movie_night": scene if scene and hass.states.get(scene) else None,
+        })
+    return sorted(result, key=lambda tv: tv["entity_id"] != settings.get(CONF_DEFAULT_TV))
 
 
 class MediaLibrarySearchView(_View):
@@ -285,6 +301,10 @@ class MediaLibraryHomeView(_View):
             i for i in newest("watchlist")
             if i["flags"]["watchlist"] and not i["flags"]["watched"] and (i["services"] or i["flags"]["ownership"])
         ]
+        tips = sorted(
+            (i for i in saved if i["flags"].get("tip") and not i["flags"]["watched"] and not i["flags"]["watchlist"]),
+            key=lambda i: i["flags"]["tip"]["at"], reverse=True,
+        )
         last_seen = next((i for i in newest("watched") if i["flags"]["watched_at"]), None)
 
         async def similar() -> list[dict[str, Any]]:
@@ -324,7 +344,9 @@ class MediaLibraryHomeView(_View):
             "suggestions": suggestions,
             "rows": [
                 {"id": row_id, "items": items[:_ROW_LENGTH]}
-                for row_id, items in (("watchlist", ready), ("popular", popular), ("new", new), ("similar", related))
+                for row_id, items in (
+                    ("tips", tips), ("watchlist", ready), ("popular", popular), ("new", new), ("similar", related)
+                )
                 if items
             ],
             "last_seen": last_seen and last_seen["title"],

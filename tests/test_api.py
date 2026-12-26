@@ -112,9 +112,9 @@ async def test_reload_keeps_card_and_api(hass, hass_client):
     client = await hass_client()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert (await client.get("/media_library/media-library-card.js")).status == 200
-    assert (await client.get("/media_library/0.7.0/panel.js")).status == 200
-    assert (await client.get("/media_library/0.7.0/loader.js")).status == 200
-    assert "/media_library/0.7.0/loader.js" in hass.data["frontend_extra_module_url"].urls
+    assert (await client.get("/media_library/0.8.0/panel.js")).status == 200
+    assert (await client.get("/media_library/0.8.0/loader.js")).status == 200
+    assert "/media_library/0.8.0/loader.js" in hass.data["frontend_extra_module_url"].urls
     assert (await client.get("/media_library/tmdb.svg")).status == 200
     assert (await client.get("/api/media_library/items")).status == 200
     assert "film-serien" in hass.data["frontend_panels"]
@@ -298,15 +298,19 @@ async def test_options_change_services_and_tvs(hass, hass_client, aioclient_mock
     form = await change("services", {"services": ["Netflix", "Joyn", "WOW"]})
     # Chosen and usual services stay available; plans with ads are part of their service.
     assert [o["value"] for o in form["services"].config["options"]] == ["Disney Plus", "Netflix", "Amazon Prime Video"]
-    await change("notifications", {"notify": False, "notify_time": "09:30:00"})
+    await change("notifications", {"notify": False, "notify_seasons": True, "notify_time": "09:30:00"})
     await change("tvs", {
         "tvs": ["media_player.tv"], "default_tv": "media_player.tv",
-        "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {"Joyn": "https://joyn.example"},
+        "movie_night": {}, "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {"Joyn": "https://joyn.example"},
     })
     # A cleared field is really cleared, the other groups stay.
-    await change("tvs", {"tvs": ["media_player.tv"], "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {}})
+    await change("tvs", {
+        "tvs": ["media_player.tv"], "movie_night": {"media_player.tv": "script.kino"},
+        "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {},
+    })
     assert entry.options == {
-        "region": "DE", "language": "en", "services": ["Netflix", "Joyn", "WOW"], "notify": False, "notify_time": "09:30:00",
+        "region": "DE", "language": "en", "services": ["Netflix", "Joyn", "WOW"], "notify": False,
+        "notify_seasons": True, "notify_time": "09:30:00", "movie_night": {"media_player.tv": "script.kino"},
         "tvs": ["media_player.tv"], "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {},
     }
     assert hass.data["frontend_panels"]["film-serien"].sidebar_title == "Movies & Series"
@@ -316,7 +320,7 @@ async def test_options_change_services_and_tvs(hass, hass_client, aioclient_mock
         {"name": "Joyn", "label": "Joyn", "app": "Joyn TV", "link": None},
         {"name": "WOW", "label": "WOW", "app": None, "link": None},
     ]
-    assert config["tvs"] == [{"entity_id": "media_player.tv", "name": "Wohnzimmer", "platform": None}]
+    assert config["tvs"] == [{"entity_id": "media_player.tv", "name": "Wohnzimmer", "platform": None, "movie_night": None}]
     assert config["genres"] == {"movie": ["Drama"], "tv": ["Drama"]}
 
 
@@ -342,7 +346,7 @@ async def test_tv_user_shares_the_chosen_library(hass, hass_client, hass_admin_u
 
 
 async def test_tvs_default_to_supported_players_named_by_area(hass, hass_client, aioclient_mock):
-    await _setup(hass)
+    entry = await _setup(hass)
     for media_type in ("movie", "tv"):
         aioclient_mock.get(f"{API}/genre/{media_type}/list", status=500)
     entities = er.async_get(hass)
@@ -353,10 +357,14 @@ async def test_tvs_default_to_supported_players_named_by_area(hass, hass_client,
     for entity_id in (tv.entity_id, stick.entity_id):
         entities.async_update_entity(entity_id, area_id=area_id)
     hass.states.async_set(stick.entity_id, "on", {"friendly_name": "Google TV"})
+    hass.states.async_set("scene.kino", "unknown")
+    hass.data[DOMAIN][entry.entry_id]["settings"]["movie_night"] = {
+        tv.entity_id: "scene.kino", stick.entity_id: "script.deleted",
+    }
     config = await (await (await hass_client()).get("/api/media_library/config")).json()
     assert config["tvs"] == [
-        {"entity_id": tv.entity_id, "name": "Schlafzimmer", "platform": "webostv"},
-        {"entity_id": stick.entity_id, "name": "Schlafzimmer · Google TV", "platform": "androidtv_remote"},
+        {"entity_id": tv.entity_id, "name": "Schlafzimmer", "platform": "webostv", "movie_night": "scene.kino"},
+        {"entity_id": stick.entity_id, "name": "Schlafzimmer · Google TV", "platform": "androidtv_remote", "movie_night": None},
     ]
     assert config["genres"] == {"movie": [], "tv": []}
 

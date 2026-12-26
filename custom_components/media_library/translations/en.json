@@ -75,6 +75,10 @@
           "tv_library": "Whose watchlist and history the TV user sees and changes. Leave empty for the user's own."
         },
         "sections": {
+          "movie_night": {
+            "name": "Movie night: scene or script",
+            "description": "What the \"Movie night\" button starts together with the app, for each TV: dim the lights, close the blinds. Without a choice there is no button."
+          },
           "lg_apps": {
             "name": "LG: names of the apps",
             "description": "The name of each service's app on the TV. Turn the TV on to choose from its apps. Without a name the page shows the service, but no button to open it."
@@ -89,11 +93,92 @@
         "title": "Notifications",
         "data": {
           "notify": "Notify about saved titles",
+          "notify_seasons": "Notify about new seasons",
           "notify_time": "Time of the daily check"
         },
         "data_description": {
-          "notify": "Tells you on your phone when a title on your watchlist starts streaming on one of your services."
+          "notify": "Tells you on your phone when a title on your watchlist starts streaming on one of your services.",
+          "notify_seasons": "Tells you when a series you have watched, fully or in part, gets a new season."
         }
+      }
+    }
+  },
+  "services": {
+    "search": {
+      "name": "Search titles",
+      "description": "Finds movies and series by name and returns their TMDB numbers, your services and what is saved about them.",
+      "fields": {
+        "query": {
+          "name": "Search term",
+          "description": "Title or part of it."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "get_titles": {
+      "name": "Get saved titles",
+      "description": "Returns a list from a library, with the services each title is on.",
+      "fields": {
+        "list": {
+          "name": "List",
+          "description": "Watchlist, watched titles or open tips."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "update_title": {
+      "name": "Update title",
+      "description": "Puts a title on the watchlist, marks it as watched or leaves a tip that appears on the start page. Search first to get the number.",
+      "fields": {
+        "media_type": {
+          "name": "Type",
+          "description": "Movie or series."
+        },
+        "tmdb_id": {
+          "name": "TMDB number",
+          "description": "The number from the search."
+        },
+        "watchlist": {
+          "name": "Watchlist",
+          "description": "On adds the title, off removes it."
+        },
+        "watched": {
+          "name": "Watched",
+          "description": "Whether the title has been watched."
+        },
+        "tip": {
+          "name": "Tip",
+          "description": "Why the person should watch it, at most 300 characters. Empty removes the tip."
+        },
+        "tip_from": {
+          "name": "Tip from",
+          "description": "Name shown with the tip."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    }
+  },
+  "selector": {
+    "list": {
+      "options": {
+        "watchlist": "Watchlist",
+        "watched": "Watched",
+        "tips": "Tips"
+      }
+    },
+    "media_type": {
+      "options": {
+        "movie": "Movie",
+        "tv": "Series"
       }
     }
   }

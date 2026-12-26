@@ -11,9 +11,11 @@ Home Assistant integration for discovering films and series through TMDB, tracki
 - Per-user watchlist, watched state and ownership (`Blu-ray`, `digital purchase`, ...)
 - Own sidebar page ("Film & Serien" or "Movies & Series") for desktop, tablet and phone, using Fluvy's colours when the theme is active
 - A small dashboard card with tonight's suggestion
-- A daily notification when a title on your watchlist starts streaming on one of your services
+- A daily notification when a title on your watchlist starts streaming on one of your services, or a series you watched gets a new season
 - Starting a streaming app on an LG webOS TV or an Android TV / Google TV device, only through an explicit click
+- A *Movie night* button that also starts a scene or script, such as dimming the lights
 - TV mode for a remote control
+- Actions for automations and AI assistants: search, save titles, leave tips on the start page
 
 TMDB is used only for catalogue metadata and provider availability. Personal ownership and list state remain local to Home Assistant.
 
@@ -28,8 +30,8 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 | --- | --- |
 | Country and language | The country decides which services exist and what they offer. The language is for titles and descriptions; the page itself follows each user's Home Assistant profile: German, or English for everyone else. |
 | Streaming services | Your services, in the order of the buttons. Shops that only rent or sell are not listed. |
-| TVs and TV mode | Which TVs to use and which one is preselected, the TV mode, and how each service opens. Rooms come from the areas of the TVs. |
-| Notifications | On or off, and the time of the daily check. |
+| TVs and TV mode | Which TVs to use and which one is preselected, the TV mode, the scene or script for movie night, and how each service opens. Rooms come from the areas of the TVs. |
+| Notifications | Saved titles and new seasons, each on or off, and the time of the daily check. |
 
 To open a service, an LG TV needs the name of its app and an Android TV needs a link. Netflix, Prime Video and Disney+ are filled in. For other services choose the app from the list the LG TV reports while it is on, or enter the link. Without one the service is shown, but without a button.
 
@@ -58,7 +60,31 @@ On *Fluvy · Home*, open **Customise** and add it under your own cards.
 
 Once a day, at 17:00 unless you choose another time, the integration checks every unwatched title on the watchlists. If a title had none of your services at the last check and now has one, its owner gets a push message on every phone with the Home Assistant app signed in as that user. Without a phone it appears in Home Assistant's own notifications. The first check only takes stock.
 
+The same check looks at every series you have watched, fully or in part, and tells you when a new season is out. It goes by TMDB's release date, so the season can reach your service later.
+
 For automations, the event `media_library_available` carries `user_id`, `media_type`, `tmdb_id`, `title`, `services` and `url`.
+
+## Actions for assistants
+
+An assistant with access to Home Assistant, or an automation, can work with a library:
+
+| Action | Purpose |
+| --- | --- |
+| `media_library.search` | Finds titles by name (`query`) and returns their TMDB numbers, your services and what is saved about them. |
+| `media_library.get_titles` | Returns a `list`: `watchlist`, `watched` or `tips`. |
+| `media_library.update_title` | Sets `watchlist` or `watched` for a title, or leaves a `tip` with a reason. Needs `media_type` (`movie` or `tv`) and `tmdb_id` from the search. |
+
+Tips appear in a row of their own on the start page until the title is saved, watched or dismissed. Without `person` the library of the user who runs the action is used. With `person: person.name` it is that person's; only administrators and automations may do that. None of these actions starts anything on a TV.
+
+```yaml
+action: media_library.update_title
+data:
+  media_type: movie
+  tmdb_id: 438631
+  tip: Great pictures, and you liked Blade Runner.
+  tip_from: Jasper
+  person: person.patrick
+```
 
 ## Data and privacy
 

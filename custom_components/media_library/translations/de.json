@@ -75,6 +75,10 @@
           "tv_library": "Wessen Merkliste und Verlauf der TV-Benutzer sieht und ändert. Leer lassen für seine eigene."
         },
         "sections": {
+          "movie_night": {
+            "name": "Filmabend: Szene oder Skript",
+            "description": "Was der Knopf „Filmabend“ zusammen mit der App startet, je Fernseher: Licht dimmen, Rollos schließen. Ohne Auswahl gibt es keinen Knopf."
+          },
           "lg_apps": {
             "name": "LG: Namen der Apps",
             "description": "So heißt die App des Dienstes auf dem Fernseher. Schalte ihn ein, um aus seinen Apps zu wählen. Ohne Namen zeigt die Seite den Dienst, aber keinen Knopf zum Öffnen."
@@ -89,11 +93,92 @@
         "title": "Benachrichtigungen",
         "data": {
           "notify": "Benachrichtigen, wenn gemerkte Titel verfügbar werden",
+          "notify_seasons": "Bei neuen Staffeln benachrichtigen",
           "notify_time": "Uhrzeit der täglichen Prüfung"
         },
         "data_description": {
-          "notify": "Meldet auf deinem Handy, wenn ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft."
+          "notify": "Meldet auf deinem Handy, wenn ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft.",
+          "notify_seasons": "Meldet, wenn eine Serie, die du ganz oder teilweise gesehen hast, eine neue Staffel bekommt."
         }
+      }
+    }
+  },
+  "services": {
+    "search": {
+      "name": "Titel suchen",
+      "description": "Findet Filme und Serien nach Namen und liefert ihre TMDB-Nummern, deine Dienste und was dazu gespeichert ist.",
+      "fields": {
+        "query": {
+          "name": "Suchbegriff",
+          "description": "Titel oder ein Teil davon."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "get_titles": {
+      "name": "Gespeicherte Titel abrufen",
+      "description": "Liefert eine Liste aus einer Bibliothek samt den Diensten, bei denen die Titel laufen.",
+      "fields": {
+        "list": {
+          "name": "Liste",
+          "description": "Merkliste, gesehene Titel oder offene Tipps."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "update_title": {
+      "name": "Titel ändern",
+      "description": "Setzt einen Titel auf die Merkliste, markiert ihn als gesehen oder hinterlässt einen Tipp, der auf der Startseite erscheint. Die Nummer liefert die Suche.",
+      "fields": {
+        "media_type": {
+          "name": "Art",
+          "description": "Film oder Serie."
+        },
+        "tmdb_id": {
+          "name": "TMDB-Nummer",
+          "description": "Die Nummer aus der Suche."
+        },
+        "watchlist": {
+          "name": "Merkliste",
+          "description": "An fügt den Titel hinzu, aus entfernt ihn."
+        },
+        "watched": {
+          "name": "Gesehen",
+          "description": "Ob der Titel gesehen wurde."
+        },
+        "tip": {
+          "name": "Tipp",
+          "description": "Warum die Person ihn ansehen sollte, höchstens 300 Zeichen. Leer entfernt den Tipp."
+        },
+        "tip_from": {
+          "name": "Tipp von",
+          "description": "Name, der beim Tipp steht."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    }
+  },
+  "selector": {
+    "list": {
+      "options": {
+        "watchlist": "Merkliste",
+        "watched": "Gesehen",
+        "tips": "Tipps"
+      }
+    },
+    "media_type": {
+      "options": {
+        "movie": "Film",
+        "tv": "Serie"
       }
     }
   }

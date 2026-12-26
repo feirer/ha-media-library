@@ -24,6 +24,8 @@ _FLAGS: dict[str, Any] = {
     "ownership": [],
     "ownership_at": None,
     "seasons": [],
+    # {"text", "from", "at"}; missing in titles saved before 0.8.
+    "tip": None,
 }
 
 
@@ -79,6 +81,15 @@ class LibraryStore:
                 if item["watchlist"] and not item["watched"]:
                     wanted.setdefault((item["media_type"], item["tmdb_id"]), []).append(user_id)
         return wanted
+
+    def get_followed_series(self) -> dict[tuple[str, int], dict[str, list[int]]]:
+        """Return the series people have seen, fully or in part, with the seasons each of them ticked."""
+        followed: dict[tuple[str, int], dict[str, list[int]]] = {}
+        for user_id, items in self._data["users"].items():
+            for item in items.values():
+                if item["media_type"] == "tv" and (item["watched"] or item["seasons"]):
+                    followed.setdefault(("tv", item["tmdb_id"]), {})[user_id] = item["seasons"]
+        return followed
 
     @property
     def last_check(self) -> dict[str, Any]:

@@ -25,6 +25,8 @@ export const ENGLISH = {
   'Handlung': 'Plot', 'Keine Beschreibung verfügbar.': 'No description available.', 'Besetzung': 'Cast', 'Ähnliche Titel': 'Similar titles',
   '{0} Jahre': 'aged {0}', 'Geboren': 'Born', 'Gestorben': 'Died', 'Geburtsort': 'Place of birth', 'Keine Biografie verfügbar.': 'No biography available.',
   'Filme und Serien': 'Movies and series', 'Sortierung': 'Sort by', 'Bekannteste': 'Best known', 'Neueste': 'Newest', 'Beliebteste': 'Most popular', 'Beste Bewertung': 'Best rated',
+  'Filmabend': 'Movie night', '{0} konnte nicht gestartet werden.': '{0} could not be started.',
+  'Tipp von {0}': 'Tip from {0}', 'Tipps von {0}': 'Tips from {0}', 'Tipp für dich': 'A tip for you', 'Tipps für dich': 'Tips for you', 'Kein Interesse': 'Not interested',
   'Keine Titel gefunden.': 'No titles found.', 'Dienste': 'Services', 'Genre': 'Genre', 'Alle Genres': 'All genres', 'Jahr': 'Year', 'Alle Jahre': 'All years', '{0}er': '{0}s',
   'Bewertung': 'Rating', 'Jede Bewertung': 'Any rating', 'ab {0}': '{0} and up', 'Nicht im Besitz': 'Not owned', 'Filter': 'Filters', 'Fertig': 'Done',
   'Hier ist nichts Neues für dich dabei.': 'Nothing new for you here.', 'Deine Merkliste ist leer.': 'Your watchlist is empty.',

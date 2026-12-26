@@ -1,0 +1,17 @@
+search:
+  fields:
+    query: {required: true, example: Dune, selector: {text: }}
+    person: {selector: {entity: {domain: person}}}
+get_titles:
+  fields:
+    list: {required: true, default: watchlist, selector: {select: {translation_key: list, options: [watchlist, watched, tips]}}}
+    person: {selector: {entity: {domain: person}}}
+update_title:
+  fields:
+    media_type: {required: true, selector: {select: {translation_key: media_type, options: [movie, tv]}}}
+    tmdb_id: {required: true, example: 438631, selector: {number: {min: 1, mode: box}}}
+    watchlist: {selector: {boolean: }}
+    watched: {selector: {boolean: }}
+    tip: {example: "Great pictures, and you liked Blade Runner.", selector: {text: {multiline: true}}}
+    tip_from: {example: Jasper, selector: {text: }}
+    person: {selector: {entity: {domain: person}}}

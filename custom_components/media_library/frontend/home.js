@@ -30,9 +30,11 @@ export function homeView(app) {
   const open = item => !app.flagsOf(item).watched;
   const { tonight, next } = tonightOf(app, home);
   const rows = home.rows
-    .map(row => ({ ...row, items: row.items.filter(item => open(item) && (row.id !== 'watchlist' || app.flagsOf(item).watchlist)) }))
+    .map(row => ({ ...row, items: row.items.filter(item => open(item) && (row.id !== 'watchlist' || app.flagsOf(item).watchlist) && (row.id !== 'tips' || (app.flagsOf(item).tip && !app.flagsOf(item).watchlist))) }))
     .filter(row => row.items.length);
+  const from = new Set(home.rows.find(row => row.id === 'tips')?.items.map(item => item.flags.tip.from));
   const titles = {
+    tips: from.size === 1 && [...from][0] ? t('Tipps von {0}', [...from][0]) : t('Tipps für dich'),
     watchlist: t('Merkliste, jetzt streambar'), popular: t('Beliebt bei deinen Diensten'),
     new: t('Neu erschienen'), similar: t('Weil du „{0}“ gesehen hast', home.last_seen),
   };
@@ -42,5 +44,5 @@ export function homeView(app) {
       <h1>${tonight.title}</h1><p class="facts">${facts(tonight)}</p>
       <div class="actions">${watchButtons(app, tonight, app.screen)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}${t('Details')}</a>
         ${next ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}${t('Anderer Vorschlag')}</button>` : nothing}</div></div>`) : nothing}
-    ${rows.map(row => posterRow(app, titles[row.id], row.items))}`;
+    ${rows.map(row => posterRow(app, titles[row.id], row.items, row.id === 'tips' ? item => item.flags.tip.text : undefined))}`;
 }

@@ -31,7 +31,9 @@ from .const import (
     CONF_DEFAULT_TV,
     CONF_LANGUAGE,
     CONF_LG_APPS,
+    CONF_MOVIE_NIGHT,
     CONF_NOTIFY,
+    CONF_NOTIFY_SEASONS,
     CONF_NOTIFY_TIME,
     CONF_REGION,
     CONF_SERVICES,
@@ -47,6 +49,7 @@ from .const import (
     LANGUAGES,
     TV_PLATFORMS,
 )
+from .api import tvs
 from .services import lg_sources, service_info, service_label
 from .tmdb import TmdbAuthError, TmdbClient, TmdbError
 
@@ -172,11 +175,17 @@ class MediaLibraryOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(info["name"], description={"suggested_value": info[field]}): selector for info in infos
             }), {"collapsed": True})
 
+        scenes = EntitySelector(EntitySelectorConfig(domain=["scene", "script"]))
+        movie_night = section(
+            vol.Schema({vol.Optional(tv["entity_id"]): scenes for tv in tvs(self.hass, settings)}), {"collapsed": True}
+        )
+
         return self._step("tvs", {
             vol.Optional(CONF_TVS): EntitySelector(EntitySelectorConfig(filter=_TV_FILTER, multiple=True)),
             vol.Optional(CONF_DEFAULT_TV): EntitySelector(EntitySelectorConfig(filter=_TV_FILTER)),
             vol.Optional(CONF_TV_USER): users,
             vol.Optional(CONF_TV_LIBRARY): users,
+            vol.Required(CONF_MOVIE_NIGHT): movie_night,
             vol.Required(CONF_LG_APPS): per_service("app", apps),
             vol.Required(CONF_ANDROID_LINKS): per_service("link", TextSelector()),
         }, user_input)
@@ -185,5 +194,6 @@ class MediaLibraryOptionsFlow(config_entries.OptionsFlow):
         """When to tell people about their saved titles."""
         return self._step("notifications", {
             vol.Required(CONF_NOTIFY, default=True): BooleanSelector(),
+            vol.Required(CONF_NOTIFY_SEASONS, default=True): BooleanSelector(),
             vol.Required(CONF_NOTIFY_TIME, default=DEFAULT_NOTIFY_TIME): TimeSelector(),
         }, user_input)

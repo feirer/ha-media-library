@@ -183,4 +183,5 @@ class MediaLibraryPanel extends MediaLibraryApp {
     </div>`;
   }
 }
-customElements.define('media-library-panel', MediaLibraryPanel);
+// After an update an open tab still has the old page until it is reloaded.
+if (!customElements.get('media-library-panel')) customElements.define('media-library-panel', MediaLibraryPanel);

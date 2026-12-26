@@ -31,7 +31,7 @@ export function poster(app, item, note) {
         : flags.watchlist ? html`<span class="badge" role="img" aria-label=${t('Auf der Merkliste')}>${icon('bookmark')}</span>` : nothing}
     </span>
     <span class="name">${item.title}</span>
-    <span class="sub">${note || services.join(', ') || ownedAs(flags).join(', ') || year(item) || '\u00a0'}</span>
+    <span class="sub ${note ? 'note' : ''}">${note || services.join(', ') || ownedAs(flags).join(', ') || year(item) || '\u00a0'}</span>
   </a>`;
 }
 
@@ -59,7 +59,7 @@ export const row = (title, content) => html`<section>
     <button class="round arrow" aria-label=${t('Weiterblättern')} @click=${e => scrollRow(e, 1)}>${icon('chevron-right')}</button></div>
   <div class="row">${content}</div></section>`;
 
-export const posterRow = (app, title, items) => row(title, items.map(item => poster(app, item)));
+export const posterRow = (app, title, items, note) => row(title, items.map(item => poster(app, item, note?.(item))));
 
 /** Large picture with content on it; without a picture it is a plain card. */
 export const stage = (item, content) => html`<div class="stage ${item.backdrop_path ? 'picture' : ''}">
@@ -70,8 +70,13 @@ export const stage = (item, content) => html`<div class="stage ${item.backdrop_p
 export function watchButtons(app, item, compact) {
   const services = app.config.services.filter(service => app.servicesOf(item).includes(service.name));
   const owned = ownedAs(app.flagsOf(item));
-  if (!services.length) return html`<span class="hint">${owned.length ? t('In deinem Besitz: {0}', owned.join(', ')) : t('Derzeit bei keinem deiner Dienste')}</span>`;
   const tv = app.target;
+  // The card has no room for it; on a disc of your own it only starts the scene.
+  const movieNight = service => tv?.movie_night && app.isOn(tv) && (!compact || app.screen)
+    ? html`<button class="button" @click=${() => app.movieNight(tv, service)}>${icon('sofa')}${t('Filmabend')}</button>` : nothing;
+  if (!services.length) return owned.length
+    ? html`<span class="hint">${t('In deinem Besitz: {0}', owned.join(', '))}</span>${movieNight()}`
+    : html`<span class="hint">${t('Derzeit bei keinem deiner Dienste')}</span>`;
   const names = list => list.map(service => service.label).join(', ');
   const openable = tv ? services.filter(service => app.canOpen(service, tv)).slice(0, compact ? 1 : undefined) : [];
   const others = compact && openable.length ? [] : services.filter(service => !openable.includes(service) && !(tv && app.canOpen(service, tv)));
@@ -82,7 +87,7 @@ export function watchButtons(app, item, compact) {
   else if (openable.length && !app.isOn(tv)) buttons = html`<button class="button" disabled>${icon('television-off')}${t('{0}: TV ist aus', tv.name)}</button>`;
   else buttons = html`${openable.map((service, i) => html`<button class="button ${i ? '' : 'main'}" @click=${() => app.launch(service, tv)}>${icon('play')}${app.screen ? t('{0} öffnen', service.label) : `${service.label} · ${tv.name}`}</button>`)}
     ${others.length ? html`<span class="hint">${names(others)}</span>` : nothing}`;
-  return html`${buttons}${app.config.tvs.length && !compact && !app.screen ? html`<select class="button" aria-label=${t('Öffnen auf')} @change=${e => app.setTarget(e.target.value)}>
+  return html`${buttons}${openable.length ? movieNight(openable[0]) : nothing}${app.config.tvs.length && !compact && !app.screen ? html`<select class="button" aria-label=${t('Öffnen auf')} @change=${e => app.setTarget(e.target.value)}>
     ${app.config.tvs.map(t => html`<option value=${t.entity_id} ?selected=${t === tv}>${t.name}</option>`)}
     <option value="browser" ?selected=${!tv}>Browser</option></select>` : nothing}`;
 }

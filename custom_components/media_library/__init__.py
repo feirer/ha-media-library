@@ -10,14 +10,18 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
+from .actions import async_register_actions
 from .api import async_register_views
 from .const import (
     CONF_LANGUAGE,
     CONF_NOTIFY,
+    CONF_NOTIFY_SEASONS,
     CONF_NOTIFY_TIME,
     CONF_REGION,
     CONF_SERVICES,
@@ -31,7 +35,15 @@ from .const import (
 )
 from .storage import LibraryStore
 from .tmdb import TmdbClient
-from .watcher import async_check_watchlists
+from .watcher import async_check_titles
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, which do not depend on the entry being loaded."""
+    async_register_actions(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -82,10 +94,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     card_url = f"{static_url}/loader.js"
     frontend.add_extra_js_url(hass, card_url)
     entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, card_url))
-    if settings.get(CONF_NOTIFY, True):
+    if settings.get(CONF_NOTIFY, True) or settings.get(CONF_NOTIFY_SEASONS, True):
 
         async def check(_now: datetime) -> None:
-            await async_check_watchlists(hass, tmdb, library_store)
+            await async_check_titles(hass, tmdb, library_store, settings)
 
         time = dt_util.parse_time(settings.get(CONF_NOTIFY_TIME, DEFAULT_NOTIFY_TIME))
         # The random second keeps installations from asking TMDB all at once.

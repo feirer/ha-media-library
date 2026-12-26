@@ -23,6 +23,12 @@ function collection(app, item) {
     parts.map(part => part.id === item.id ? html`<div class="current">${poster(app, part, t('Dieser Film'))}</div>` : poster(app, part)));
 }
 
+function tip(app, item) {
+  const { tip: given } = app.flagsOf(item);
+  return given ? html`<section><h2>${given.from ? t('Tipp von {0}', given.from) : t('Tipp für dich')}</h2>
+    <div class="card tip"><p>${given.text}</p><button class="button" @click=${() => app.setFlags(item, { tip: null })}>${t('Kein Interesse')}</button></div></section>` : nothing;
+}
+
 const titleDetails = item => [
   [item.media_type === 'tv' ? t('Idee') : t('Regie'), item.makers.join(', ')],
   [item.media_type === 'tv' ? t('Erstausstrahlung') : t('Erschienen'), item.date && longDate(item.date)],
@@ -40,6 +46,7 @@ export function titleView(app) {
         <div class="actions">${watchButtons(app, item)}
           ${item.trailer && (!app.screen || app.target?.platform === 'androidtv_remote') ? html`<button class="button" @click=${() => app.playTrailer(item.trailer)}>${icon('movie-play-outline')}Trailer</button>` : nothing}</div>
         <div class="actions">${watchlistButton(app, item)}${watchedButton(app, item)}${ownershipButton(app, item)}</div></div>`)}
+    ${tip(app, item)}
     <section><h2>${t('Handlung')}</h2>${about(app, entry, item.overview || t('Keine Beschreibung verfügbar.'), titleDetails(item))}</section>
     ${item.collection?.parts.length ? collection(app, item) : nothing}
     ${item.seasons.length ? seasonList(app, item) : nothing}
