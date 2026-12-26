@@ -71,6 +71,25 @@ class LibraryStore:
         """Return every locally stored item for a user."""
         return [deepcopy(item) for item in self._data["users"].get(user_id, {}).values()]
 
+    def get_watchlists(self) -> dict[tuple[str, int], list[str]]:
+        """Return the unwatched titles on any watchlist with the users who want them."""
+        wanted: dict[tuple[str, int], list[str]] = {}
+        for user_id, items in self._data["users"].items():
+            for item in items.values():
+                if item["watchlist"] and not item["watched"]:
+                    wanted.setdefault((item["media_type"], item["tmdb_id"]), []).append(user_id)
+        return wanted
+
+    @property
+    def last_check(self) -> dict[str, Any]:
+        """Return the settings and services seen by the last watchlist check."""
+        return self._data.get("last_check", {})
+
+    async def async_save_check(self, check: dict[str, Any]) -> None:
+        """Remember the result of a watchlist check."""
+        self._data["last_check"] = check
+        await self._store.async_save(self._data)
+
     async def async_save_item(
         self, user_id: str, media_type: str, tmdb_id: int, changes: dict[str, Any]
     ) -> dict[str, Any]:

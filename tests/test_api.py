@@ -97,7 +97,8 @@ async def test_reload_keeps_card_and_api(hass, hass_client):
     client = await hass_client()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert (await client.get("/media_library/media-library-card.js")).status == 200
-    assert (await client.get("/media_library/0.3.0/panel.js")).status == 200
+    assert (await client.get("/media_library/0.4.0/panel.js")).status == 200
+    assert (await client.get("/media_library/tmdb.svg")).status == 200
     assert (await client.get("/api/media_library/items")).status == 200
     assert "film-serien" in hass.data["frontend_panels"]
     assert await hass.config_entries.async_unload(entry.entry_id)

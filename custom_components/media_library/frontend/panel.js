@@ -189,7 +189,9 @@ class MediaLibraryPanel extends LitElement {
         <a class="round" href="${BASE}/search" aria-label="Suche" aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>
       </header>
       <main tabindex="-1">${(views[view] || homeView)(this, view, id)}</main>
-      <footer>Daten von TMDB, Verfügbarkeit von JustWatch. Diese Integration nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.</footer>
+      <footer><a href="https://www.themoviedb.org" target="_blank" rel="noopener"><img src="/media_library/tmdb.svg" alt="TMDB"></a>
+        <p>Filmdaten und Bilder von TMDB, Verfügbarkeit von <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.
+          <span lang="en">This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p></footer>
       ${this.trailer ? html`<dialog id="trailer" aria-label="Trailer" @close=${() => { this.trailer = null; this.requestUpdate(); }}>
         <form method="dialog"><button class="round" aria-label="Trailer schließen">${icon('close')}</button></form>
         <iframe src="https://www.youtube-nocookie.com/embed/${this.trailer}?autoplay=1" title="Trailer" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>

@@ -18,10 +18,12 @@
         "data": {
           "region": "Land",
           "services": "Streaming-Dienste",
-          "tvs": "Fernseher"
+          "tvs": "Fernseher",
+          "notify": "Benachrichtigen, wenn gemerkte Titel verfügbar werden"
         },
         "data_description": {
-          "tvs": "Leer lassen, um alle LG-webOS-Fernseher zu verwenden. Die Räume kommen aus den Bereichen in Home Assistant."
+          "tvs": "Leer lassen, um alle LG-webOS-Fernseher zu verwenden. Die Räume kommen aus den Bereichen in Home Assistant.",
+          "notify": "Prüft einmal am Tag gegen 17 Uhr, ob ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft, und meldet es auf deinem Handy."
         }
       }
     }

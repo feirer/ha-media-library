@@ -76,15 +76,18 @@ class TmdbClient:
             include_video_language="de,en",
         )
 
-    async def async_basics(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
-        """Return what lists need, including the user's services, cached for a day."""
+    async def async_basics(self, media_type: str, tmdb_id: int, *, fresh: bool = False) -> dict[str, Any]:
+        """Return what lists need, including the user's services, cached for a day unless fresh."""
+        key = ("basics", media_type, tmdb_id)
+        if fresh:
+            self._cache.pop(key, None)
 
         async def fetch() -> dict[str, Any]:
             data = await self._get(f"/{media_type}/{tmdb_id}", append_to_response="watch/providers")
             providers = data.pop("watch/providers", {}).get("results", {}).get(self.region, {})
             return {**data, "media_type": media_type, "services": self.service_names(providers), "watch_link": providers.get("link")}
 
-        return await self._cached(("basics", media_type, tmdb_id), fetch)
+        return await self._cached(key, fetch)
 
     async def async_recommendations(self, media_type: str, tmdb_id: int) -> list[dict[str, Any]]:
         """Return titles TMDB recommends for a title."""

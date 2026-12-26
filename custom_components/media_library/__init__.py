@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
+from random import randrange
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.loader import async_get_integration
 
 from .api import async_register_views
 from .const import (
+    CONF_NOTIFY,
     CONF_REGION,
     CONF_SERVICES,
     CONF_TMDB_API_KEY,
@@ -23,6 +27,7 @@ from .const import (
 )
 from .storage import LibraryStore
 from .tmdb import TmdbClient
+from .watcher import async_check_watchlists
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -30,13 +35,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     settings = {**entry.data, **entry.options}
     library_store = LibraryStore(hass)
     await library_store.async_load()
+    tmdb = TmdbClient(
+        hass,
+        api_key=entry.data[CONF_TMDB_API_KEY],
+        region=settings.get(CONF_REGION, DEFAULT_REGION),
+        services=settings.get(CONF_SERVICES) or list(SERVICES),
+    )
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
-        "tmdb": TmdbClient(
-            hass,
-            api_key=entry.data[CONF_TMDB_API_KEY],
-            region=settings.get(CONF_REGION, DEFAULT_REGION),
-            services=settings.get(CONF_SERVICES) or list(SERVICES),
-        ),
+        "tmdb": tmdb,
         "tvs": settings.get(CONF_TVS, []),
         "library_store": library_store,
     }
@@ -52,6 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     str(frontend_dir / "media-library-card.js"),
                     cache_headers=False,
                 ),
+                StaticPathConfig("/media_library/tmdb.svg", str(frontend_dir / "tmdb.svg"), cache_headers=True),
                 StaticPathConfig(static_url, str(frontend_dir), cache_headers=False),
             ]
         )
@@ -64,6 +71,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         sidebar_icon="mdi:movie-open-outline",
         module_url=f"{static_url}/panel.js",
     )
+    if settings.get(CONF_NOTIFY, True):
+
+        async def check(_now: datetime) -> None:
+            await async_check_watchlists(hass, tmdb, library_store)
+
+        # In time for the evening; the random minute keeps installations from asking TMDB all at once.
+        entry.async_on_unload(
+            async_track_time_change(hass, check, hour=17, minute=randrange(60), second=randrange(60))
+        )
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

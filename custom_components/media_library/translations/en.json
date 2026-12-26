@@ -18,10 +18,12 @@
         "data": {
           "region": "Country",
           "services": "Streaming services",
-          "tvs": "TVs"
+          "tvs": "TVs",
+          "notify": "Notify about saved titles"
         },
         "data_description": {
-          "tvs": "Leave empty to use every LG webOS TV. Rooms come from the areas in Home Assistant."
+          "tvs": "Leave empty to use every LG webOS TV. Rooms come from the areas in Home Assistant.",
+          "notify": "Checks once a day in the late afternoon and tells you when a title on your watchlist starts streaming on one of your services."
         }
       }
     }

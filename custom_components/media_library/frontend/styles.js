@@ -70,7 +70,7 @@ dl,dd{margin:0}dl{display:grid;gap:14px}dt{color:var(--soft);font-size:13px}dd{l
 .searchbox{display:flex;align-items:center;gap:12px;padding:0 18px;border-radius:28px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}.searchbox:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
 .searchbox input{flex:1;min-width:0;height:56px;border:0;background:none;font-size:18px;outline:none}
 .message{display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 16px;text-align:center;color:var(--soft)}
-footer{margin-top:40px;color:var(--soft);font-size:12px}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:40px;color:var(--soft);font-size:12px}footer>a{display:flex;align-items:center;min-height:44px}footer img{display:block;height:12px}footer p{flex:1 1 280px}footer p a{text-decoration:underline}
 .slim{display:none;align-self:flex-start}
 dialog{border:0;padding:0;color:var(--text);background:var(--card)}dialog::backdrop{background:rgb(0 0 0/.6)}
 .sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:24px 24px 0 0}.sheet>div{display:grid;gap:20px;padding:24px 20px calc(20px + env(safe-area-inset-bottom))}.sheet .filters{gap:12px}.sheet .chip{background-color:var(--inset)}.sheet .chip[aria-pressed=true]{background:var(--accent)}.sheet form{display:grid}

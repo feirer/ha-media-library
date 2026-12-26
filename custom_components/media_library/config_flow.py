@@ -9,6 +9,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     CountrySelector,
     EntitySelector,
     EntitySelectorConfig,
@@ -20,6 +21,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_NOTIFY,
     CONF_REGION,
     CONF_SERVICES,
     CONF_TMDB_API_KEY,
@@ -77,6 +79,7 @@ class MediaLibraryOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(CONF_TVS, default=settings.get(CONF_TVS, [])): EntitySelector(
                     EntitySelectorConfig(integration="webostv", domain="media_player", multiple=True)
                 ),
+                vol.Required(CONF_NOTIFY, default=settings.get(CONF_NOTIFY, True)): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
