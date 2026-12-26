@@ -8,7 +8,7 @@ export const ENGLISH = {
   'Gesehen': 'Watched', 'Ungesehen': 'Unwatched', 'Auf der Merkliste': 'On the watchlist', 'Merken': 'Add to watchlist', 'Gemerkt': 'On watchlist',
   'Weniger': 'Less', 'Mehr lesen': 'Read more', 'Mehr anzeigen': 'Show more', 'Mehr laden': 'Load more', 'Zurückblättern': 'Scroll back', 'Weiterblättern': 'Scroll forward',
   'In deinem Besitz: {0}': 'You own it: {0}', 'Derzeit bei keinem deiner Dienste': 'Not on any of your services right now',
-  '{0} im Browser': '{0} in the browser', '{0}: TV ist aus': '{0}: TV is off', '{0} öffnen': 'Open {0}', 'Öffnen auf': 'Open on',
+  '{0} im Browser': '{0} in the browser', '{0} einschalten': 'Turn on {0}', '{0} wird eingeschaltet …': 'Turning on {0} …', '{0} konnte nicht eingeschaltet werden.': 'Could not turn on {0}.', '{0} öffnen': 'Open {0}', 'Öffnen auf': 'Open on',
   '{0} wird geöffnet: {1}': 'Opening {0}: {1}', '{0} konnte nicht geöffnet werden: {1}': '{0} could not be opened: {1}',
   'Speichern fehlgeschlagen.': 'Could not save.', 'Wird geladen': 'Loading', 'Wird geladen …': 'Loading …', 'Erneut versuchen': 'Try again',
   'Das konnte nicht geladen werden. Prüfe die Verbindung und den TMDB-Schlüssel.': 'This could not be loaded. Check the connection and the TMDB key.',

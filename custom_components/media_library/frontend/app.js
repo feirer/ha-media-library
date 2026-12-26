@@ -99,6 +99,16 @@ export class MediaLibraryApp extends LitElement {
   /** Whether we know how to open a service on this TV. */
   canOpen(service, tv) { return !!(tv.platform === 'androidtv_remote' ? service.link : service.app); }
   /** Open a service, or on Android TV any link; only ever called from a click. */
+  /** Wake a TV only after an explicit user click. The webOS turn-on trigger handles Wake-on-LAN. */
+  async wake(tv) {
+    try {
+      await this.hass.callService('media_player', 'turn_on', {}, { entity_id: tv.entity_id }, false);
+      this.notify(t('{0} wird eingeschaltet …', tv.name));
+    } catch {
+      this.notify(t('{0} konnte nicht eingeschaltet werden.', tv.name));
+    }
+  }
+
   async launch({ label, app, link }, tv) {
     const [action, data] = tv.platform === 'androidtv_remote'
       ? ['play_media', { media_content_type: 'url', media_content_id: link }] : ['select_source', { source: app }];
