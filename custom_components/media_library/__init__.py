@@ -1,4 +1,4 @@
-"""Media Library integration."""
+"""WatchDB integration."""
 
 from __future__ import annotations
 
@@ -47,7 +47,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Media Library from a config entry."""
+    """Set up WatchDB from a config entry."""
+    if entry.title == "Media Library":  # its name before 0.10.0
+        hass.config_entries.async_update_entry(entry, title="WatchDB")
     settings = {**entry.data, **entry.options}
     language = settings.get(CONF_LANGUAGE, DEFAULT_LANGUAGE)
     library_store = LibraryStore(hass)
@@ -85,8 +87,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         frontend_url_path=PANEL_URL,
         webcomponent_name="media-library-panel",
-        # Home Assistant has one name for all users, so it follows the language of the titles.
-        sidebar_title="Film & Serien" if language == "de" else "Movies & Series",
+        sidebar_title="WatchDB",
         sidebar_icon="media-library:popcorn",
         module_url=f"{static_url}/panel.js",
     )

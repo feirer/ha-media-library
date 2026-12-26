@@ -1,6 +1,6 @@
 <img src="https://raw.githubusercontent.com/feirer/ha-media-library/main/custom_components/media_library/brand/logo%402x.png" alt="Popcorn logo" width="128">
 
-# HA Media Library
+# WatchDB for Home Assistant
 
 Home Assistant integration for discovering films and series through TMDB, tracking personal libraries and watchlists, and launching streaming apps on selected TVs.
 
@@ -11,7 +11,7 @@ Home Assistant integration for discovering films and series through TMDB, tracki
 - In German or English
 - Details, cast, collections/trilogies, seasons and recommendations
 - Per-user watchlist, watched state and ownership (`Blu-ray`, `digital purchase`, ...)
-- Own sidebar page ("Film & Serien" or "Movies & Series") for desktop, tablet and phone, using Fluvy's colours when the theme is active
+- Own sidebar page ("WatchDB") for desktop, tablet and phone, using Fluvy's colours when the theme is active
 - A small dashboard card with tonight's suggestion
 - A daily notification when a title on your watchlist starts streaming on one of your services, or a series you watched gets a new season
 - Starting a streaming app on an LG webOS TV or an Android TV / Google TV device, only through an explicit click
@@ -25,7 +25,7 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 
 1. Obtain a personal TMDB **v3 API key** from <https://www.themoviedb.org/settings/api>.
 2. Install this repository as a HACS custom integration, or copy `custom_components/media_library` into your `custom_components` folder, then restart Home Assistant.
-3. Add **Media Library** in *Settings → Devices & services* and enter the key, your country and the language there. The key is checked right away; to replace it later, choose *Reconfigure* in the entry's menu.
+3. Add **WatchDB** in *Settings → Devices & services* and enter the key, your country and the language there. The key is checked right away; to replace it later, choose *Reconfigure* in the entry's menu.
 4. Open the integration's options and go through the four groups below.
 
 | Group | Settings |
@@ -41,7 +41,7 @@ The API key is stored by Home Assistant in its configuration entry, never in thi
 
 ## Dashboard card
 
-The card shows tonight's suggestion, the same one as on the page, and starts it on the chosen TV with a click. It is available on every dashboard without adding a resource: choose **Film & Serien** in the card picker, or use
+The card shows tonight's suggestion, the same one as on the page, and starts it on the chosen TV with a click. It is available on every dashboard without adding a resource: choose **WatchDB** in the card picker, or use
 
 ```yaml
 type: custom:media-library-card
@@ -56,7 +56,7 @@ On *Fluvy · Home*, open **Customise** and add it under your own cards.
 1. Set up *Android TV Remote* in Home Assistant for the device. It is used to open the apps and trailers.
 2. Create a separate Home Assistant user for the TV, without administrator rights.
 3. In the integration's options choose this user for the TV mode, and whose library it shows. This user then always gets the TV mode.
-4. Sign in as this user in the Home Assistant app on the TV and open **Film & Serien** once. From then on it is the first page this user sees, unless another default dashboard was chosen in the profile.
+4. Sign in as this user in the Home Assistant app on the TV and open **WatchDB** once. From then on it is the first page this user sees, unless another default dashboard was chosen in the profile.
 
 ## Notifications
 

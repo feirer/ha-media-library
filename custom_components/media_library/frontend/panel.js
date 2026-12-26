@@ -167,7 +167,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
         ${isDetail && !this.screen ? html`<button class="round" aria-label=${t('Zurück')} @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
         ${!isDetail && !this.screen && (this.narrow || this.hass.dockedSidebar === 'always_hidden')
           ? html`<button class="round" aria-label=${t('Menü')} @click=${() => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true }))}>${icon('menu')}</button>` : nothing}
-        <nav aria-label=${t('Film & Serien')}>${this.screen
+        <nav aria-label="WatchDB">${this.screen
           ? html`${tab('', t('Heute Abend'))}${tab('library', t('Merkliste'))}${tab('discover', t('Entdecken'))}${tab('search', t('Suche'))}`
           : html`${tab('', t('Heute Abend'))}${tab('discover', t('Entdecken'))}${tab('library', t('Bibliothek'))}`}</nav>
         ${this.screen ? nothing : html`<a class="round" href="${BASE}/search" aria-label=${t('Suche')} aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>`}

@@ -1,4 +1,4 @@
-"""Config flow for Media Library."""
+"""Config flow for WatchDB."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ _TV_FILTER = [EntityFilterSelectorConfig(integration=p, domain="media_player") f
 
 
 class MediaLibraryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle setup of Media Library."""
+    """Handle setup of WatchDB."""
 
     VERSION = 1
 
@@ -86,7 +86,7 @@ class MediaLibraryConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id("primary")
             self._abort_if_unique_id_configured()
             if not (errors := await self._check_key(user_input[CONF_TMDB_API_KEY])):
-                return self.async_create_entry(title="Media Library", data=user_input)
+                return self.async_create_entry(title="WatchDB", data=user_input)
 
         config = self.hass.config
         language = config.language.split("-")[0]

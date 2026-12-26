@@ -62,4 +62,4 @@ class MediaLibraryCard extends MediaLibraryApp {
 }
 
 if (!customElements.get('media-library-card')) customElements.define('media-library-card', MediaLibraryCard);
-(window.customCards ||= []).push({ type: 'media-library-card', get name() { return t('Film & Serien'); }, get description() { return t('Ein Vorschlag für heute Abend'); } });
+(window.customCards ||= []).push({ type: 'media-library-card', name: 'WatchDB', get description() { return t('Ein Vorschlag für heute Abend'); } });

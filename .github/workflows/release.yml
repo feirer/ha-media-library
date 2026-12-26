@@ -32,5 +32,5 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
             echo "v$version is already released"
           else
-            gh release create "v$version" --target "$GITHUB_SHA" --title "Media Library $version" --generate-notes
+            gh release create "v$version" --target "$GITHUB_SHA" --title "WatchDB $version" --generate-notes
           fi

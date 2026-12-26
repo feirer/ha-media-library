@@ -1,6 +1,6 @@
 {
   "domain": "media_library",
-  "name": "Media Library",
+  "name": "WatchDB",
   "codeowners": [
     "@feirer"
   ],
@@ -16,5 +16,5 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "requirements": [],
-  "version": "0.9.1"
+  "version": "0.10.0"
 }

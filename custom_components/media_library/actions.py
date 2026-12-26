@@ -27,7 +27,7 @@ _LISTS = {
 def _data(hass: HomeAssistant) -> dict[str, Any]:
     data = next((v for k, v in hass.data.get(DOMAIN, {}).items() if k != "_views_registered"), None)
     if data is None:
-        raise ServiceValidationError("Media Library is not set up or not loaded")
+        raise ServiceValidationError("WatchDB is not set up or not loaded")
     return data
 
 

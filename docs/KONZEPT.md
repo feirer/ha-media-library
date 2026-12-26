@@ -1,4 +1,4 @@
-# Konzept Media Library
+# Konzept WatchDB
 
 Stand: 26.12.2026. Schritte 1 bis 6 sind umgesetzt, 7 und 8 noch offen.
 

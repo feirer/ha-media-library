@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Media Library",
+        "title": "WatchDB",
         "description": "Enter a personal TMDB v3 API key. It is stored only by Home Assistant.",
         "data": {
           "tmdb_api_key": "TMDB API key",
@@ -25,14 +25,14 @@
       "cannot_connect": "TMDB cannot be reached. Please try again."
     },
     "abort": {
-      "already_configured": "Media Library is already set up.",
+      "already_configured": "WatchDB is already set up.",
       "reconfigure_successful": "The key was replaced."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Media Library",
+        "title": "WatchDB",
         "menu_options": {
           "region": "Country and language",
           "services": "Streaming services",

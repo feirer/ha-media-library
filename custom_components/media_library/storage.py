@@ -1,4 +1,4 @@
-"""Local, per-user state for Media Library."""
+"""Local, per-user state for WatchDB."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Authenticated API for the Media Library page and card."""
+"""Authenticated API for the WatchDB page and card."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def _entry_data(hass: HomeAssistant) -> dict[str, Any]:
     for key, value in entries.items():
         if key != "_views_registered":
             return value
-    raise web.HTTPServiceUnavailable(text="Media Library is not configured")
+    raise web.HTTPServiceUnavailable(text="WatchDB is not configured")
 
 
 def _is_tv_user(request: web.Request) -> bool:

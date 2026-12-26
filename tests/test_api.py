@@ -36,7 +36,9 @@ def _custom_integrations(enable_custom_integrations):
 
 async def _setup(hass, region="AT", options=None):
     assert await async_setup_component(hass, "http", {})
-    entry = MockConfigEntry(domain=DOMAIN, data={"tmdb_api_key": "test", "region": region}, options=options or {})
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Media Library", data={"tmdb_api_key": "test", "region": region}, options=options or {}
+    )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -113,6 +115,7 @@ async def test_config_flow_checks_the_key(hass, aioclient_mock):
 
 async def test_reload_keeps_card_and_api(hass, hass_client):
     entry = await _setup(hass)
+    assert entry.title == "WatchDB"
     client = await hass_client()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert (await client.get("/media_library/media-library-card.js")).status == 200
@@ -317,7 +320,7 @@ async def test_options_change_services_and_tvs(hass, hass_client, aioclient_mock
         "notify_seasons": True, "notify_time": "09:30:00", "movie_night": {"media_player.tv": "script.kino"},
         "tvs": ["media_player.tv"], "lg_apps": {"Joyn": "Joyn TV"}, "android_links": {},
     }
-    assert hass.data["frontend_panels"]["film-serien"].sidebar_title == "Movies & Series"
+    assert hass.data["frontend_panels"]["film-serien"].sidebar_title == "WatchDB"
     config = await (await (await hass_client()).get("/api/media_library/config")).json()
     assert config["services"] == [
         {"name": "Netflix", "label": "Netflix", "app": "Netflix", "link": "netflix://"},

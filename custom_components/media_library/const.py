@@ -1,4 +1,4 @@
-"""Constants for Media Library."""
+"""Constants for WatchDB."""
 
 from typing import Final
 

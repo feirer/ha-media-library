@@ -1,7 +1,7 @@
 /** The texts of the page: German in the code, English here. */
 export const ENGLISH = {
   'Heute Abend': 'Tonight', 'Entdecken': 'Discover', 'Bibliothek': 'Library', 'Merkliste': 'Watchlist', 'Suche': 'Search',
-  'Film & Serien': 'Movies & Series', 'Zurück': 'Back', 'Menü': 'Menu', 'Trailer schließen': 'Close trailer',
+  'Zurück': 'Back', 'Menü': 'Menu', 'Trailer schließen': 'Close trailer',
   'Filmdaten und Bilder von TMDB, Verfügbarkeit von': 'Movie data and images from TMDB, availability from',
   'Alle': 'All', 'Filme': 'Movies', 'Serien': 'Series', 'Film': 'Movie', 'Serie': 'Series', 'Art': 'Type',
   'Digital bei Amazon': 'Digital on Amazon', 'Sonstiges': 'Other', 'Besitz': 'Owned',
