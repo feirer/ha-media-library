@@ -15,7 +15,7 @@ export function facts(item) {
   const runtime = item.runtime ? (item.runtime >= 60 ? `${Math.floor(item.runtime / 60)} h ${item.runtime % 60} min` : `${item.runtime} min`) : '';
   return [
     item.media_type === 'tv' ? 'Serie' : 'Film', year(item), runtime, (item.genres || []).slice(0, 2).join(', '),
-    item.vote_average ? `★ ${item.vote_average.toFixed(1).replace('.', ',')}` : '',
+    item.vote_average ? `★\u00a0${item.vote_average.toFixed(1).replace('.', ',')}` : '',
   ].filter(Boolean).join(' · ');
 }
 
