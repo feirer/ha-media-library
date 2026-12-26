@@ -5,7 +5,7 @@ globalThis.HTMLElement = class {};
 globalThis.document = { createTreeWalker: () => ({}), createComment: () => ({}) };
 const base = '../custom_components/media_library/frontend/';
 const { discoverQuery, newDiscover, periods } = await import(`${base}discover.js`);
-const { pick } = await import(`${base}home.js`);
+const { pick, tonightOf } = await import(`${base}home.js`);
 const { select } = await import(`${base}library.js`);
 const { age, lifeFacts, selectTitles } = await import(`${base}person.js`);
 const { airedSeasons } = await import(`${base}parts.js`);
@@ -16,6 +16,17 @@ test('the choice for tonight only counts for the same day', () => {
   assert.equal(pick(items, '2026-12-27', { date: '2026-12-26', key: 'tv:2' }).id, 1);
   assert.equal(pick(items, '2026-12-26', { date: '2026-12-26', key: 'tv:9' }).id, 1);
   assert.equal(pick([], '2026-12-26', null), undefined);
+});
+
+test('another suggestion skips watched titles, starts over at the end and is remembered', () => {
+  const saved = {};
+  globalThis.localStorage = { getItem: key => saved[key] ?? null, setItem: (key, value) => { saved[key] = value; } };
+  const suggestions = [1, 2, 3].map(id => ({ media_type: 'movie', id }));
+  const app = { flagsOf: item => ({ watched: item.id === 2 }), requestUpdate() {} };
+  const home = { date: '2026-12-26', suggestions };
+  const seen = [1, 2, 3].map(() => { const { tonight, next } = tonightOf(app, home); next(); return tonight.id; });
+  assert.deepEqual(seen, [1, 3, 1]);
+  assert.equal(tonightOf(app, { ...home, suggestions: suggestions.slice(0, 1) }).next, false);
 });
 
 test('the library sorts by when a title was added and keeps undated ones last', () => {

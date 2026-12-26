@@ -65,9 +65,9 @@ export const stage = (item, content) => html`<div class="stage ${item.backdrop_p
   ${item.backdrop_path ? html`<img class="backdrop" src=${image(item.backdrop_path, 'w1280')} alt="">` : nothing}
   <div class="onstage">${content}</div></div>`;
 
-/** Buttons that open the title's service on the chosen TV or in the browser. */
-export function watchButtons(app, item) {
-  const services = app.config.services.filter(service => app.servicesOf(item).includes(service.name));
+/** Buttons that open the title's service on the chosen TV or in the browser; compact shows only the first service. */
+export function watchButtons(app, item, compact) {
+  const services = app.config.services.filter(service => app.servicesOf(item).includes(service.name)).slice(0, compact ? 1 : undefined);
   const owned = ownedAs(app.flagsOf(item));
   if (!services.length) return html`<span class="hint">${owned.length ? `In deinem Besitz: ${owned.join(', ')}` : 'Derzeit bei keinem deiner Dienste'}</span>`;
   const tv = app.target;
@@ -78,7 +78,7 @@ export function watchButtons(app, item) {
     : html`<span class="hint">${names}</span>`;
   else if (!app.isOn(tv)) buttons = html`<button class="button" disabled>${icon('television-off')}${tv.name}: TV ist aus</button>`;
   else buttons = services.map((service, i) => html`<button class="button ${i ? '' : 'main'}" @click=${() => app.launch(service.app, tv)}>${icon('play')}${service.app} · ${tv.name}</button>`);
-  return html`${buttons}${app.config.tvs.length ? html`<select class="button" aria-label="Öffnen auf" @change=${e => app.setTarget(e.target.value)}>
+  return html`${buttons}${app.config.tvs.length && !compact ? html`<select class="button" aria-label="Öffnen auf" @change=${e => app.setTarget(e.target.value)}>
     ${app.config.tvs.map(t => html`<option value=${t.entity_id} ?selected=${t === tv}>${t.name}</option>`)}
     <option value="browser" ?selected=${!tv}>Browser</option></select>` : nothing}`;
 }

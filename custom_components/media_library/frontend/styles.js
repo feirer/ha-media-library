@@ -32,7 +32,7 @@ section{min-width:0}section>h2{margin-bottom:12px}
 .stage:not(.picture) .button{background-color:var(--inset)}
 .picture .button{background-color:rgb(255 255 255/.17);box-shadow:none}.picture .button[aria-pressed=true]{background-color:#fff;color:#15161a}
 .button[aria-pressed=true]{background-color:var(--text);color:var(--page)}
-.stage .button.main,.button.main{background-color:var(--accent);color:var(--on-accent);box-shadow:none}
+.stage .button.main,.button.main{background-color:var(--accent);color:var(--on-accent);box-shadow:none}.picture .button.main{box-shadow:inset 0 0 0 1px rgb(255 255 255/.4)}
 .button[disabled]{cursor:default;color:var(--soft)}
 select.button,select.chip{appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-size:5px 5px;background-repeat:no-repeat;background-position:right 19px center,right 14px center}
 option{background:var(--card);color:var(--text)}

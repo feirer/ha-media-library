@@ -9,6 +9,7 @@ Home Assistant integration for discovering films and series through TMDB, tracki
 - Details, cast, collections/trilogies, seasons and recommendations
 - Per-user watchlist, watched state and ownership (`Blu-ray`, `digital purchase`, ...)
 - Own sidebar page ("Film & Serien") for desktop, tablet and phone, using Fluvy's colours when the theme is active
+- A small dashboard card with tonight's suggestion
 - A daily notification when a title on your watchlist starts streaming on one of your services
 - Starting a streaming app on an LG webOS TV, only through an explicit click
 
@@ -22,6 +23,16 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 4. Open the integration's options to choose region, streaming services, TVs and notifications. The room names on the buttons come from the areas of the TVs.
 
 The API key is stored by Home Assistant in its configuration entry, never in this repository.
+
+## Dashboard card
+
+The card shows tonight's suggestion, the same one as on the page, and starts it on the chosen TV with a click. It is available on every dashboard without adding a resource: choose **Film & Serien** in the card picker, or use
+
+```yaml
+type: custom:media-library-card
+```
+
+On *Fluvy · Home*, open **Customise** and add it under your own cards.
 
 ## Notifications
 
@@ -53,4 +64,4 @@ node --test tests/*.mjs
 
 ## Plan
 
-The concept and the remaining steps (small dashboard card, TV mode) are in [docs/KONZEPT.md](docs/KONZEPT.md) (German).
+The concept and the remaining step (TV mode) are described in [docs/KONZEPT.md](docs/KONZEPT.md) (German).

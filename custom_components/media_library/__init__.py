@@ -71,6 +71,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         sidebar_icon="mdi:movie-open-outline",
         module_url=f"{static_url}/panel.js",
     )
+    # The card is available on every dashboard without adding a resource by hand.
+    card_url = f"{static_url}/loader.js"
+    frontend.add_extra_js_url(hass, card_url)
+    entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, card_url))
     if settings.get(CONF_NOTIFY, True):
 
         async def check(_now: datetime) -> None:

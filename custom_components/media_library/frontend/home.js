@@ -11,17 +11,23 @@ export function pick(suggestions, date, saved) {
 
 const savedChoice = () => { try { return JSON.parse(localStorage.getItem(CHOICE_KEY)); } catch { return null; } };
 
+/** The title for tonight, shared by the page and the dashboard card. */
+export function tonightOf(app, home) {
+  const suggestions = home.suggestions.filter(item => !app.flagsOf(item).watched);
+  const tonight = pick(suggestions, home.date, savedChoice());
+  const next = suggestions.length > 1 && (() => {
+    const item = suggestions[(suggestions.indexOf(tonight) + 1) % suggestions.length];
+    localStorage.setItem(CHOICE_KEY, JSON.stringify({ date: home.date, key: keyOf(item) }));
+    app.requestUpdate();
+  });
+  return { tonight, next };
+}
+
 export function homeView(app) {
   const { value: home, error } = app.store.home || {};
   if (!home) return error ? failed(() => app.load('home', 'home')) : waiting();
   const open = item => !app.flagsOf(item).watched;
-  const suggestions = home.suggestions.filter(open);
-  const tonight = pick(suggestions, home.date, savedChoice());
-  const next = () => {
-    const item = suggestions[(suggestions.indexOf(tonight) + 1) % suggestions.length];
-    localStorage.setItem(CHOICE_KEY, JSON.stringify({ date: home.date, key: keyOf(item) }));
-    app.requestUpdate();
-  };
+  const { tonight, next } = tonightOf(app, home);
   const rows = home.rows
     .map(row => ({ ...row, items: row.items.filter(item => open(item) && (row.id !== 'watchlist' || app.flagsOf(item).watchlist)) }))
     .filter(row => row.items.length);
@@ -30,6 +36,6 @@ export function homeView(app) {
       <p class="eyebrow">${home.from_watchlist ? 'Von deiner Merkliste' : 'Beliebt bei deinen Diensten'}</p>
       <h1>${tonight.title}</h1><p class="facts">${facts(tonight)}</p>
       <div class="actions">${watchButtons(app, tonight)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}Details</a>
-        ${suggestions.length > 1 ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}Anderer Vorschlag</button>` : nothing}</div></div>`) : nothing}
+        ${next ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}Anderer Vorschlag</button>` : nothing}</div></div>`) : nothing}
     ${rows.map(row => posterRow(app, row.title, row.items))}`;
 }

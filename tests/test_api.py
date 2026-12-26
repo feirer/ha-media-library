@@ -97,12 +97,15 @@ async def test_reload_keeps_card_and_api(hass, hass_client):
     client = await hass_client()
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert (await client.get("/media_library/media-library-card.js")).status == 200
-    assert (await client.get("/media_library/0.4.0/panel.js")).status == 200
+    assert (await client.get("/media_library/0.5.0/panel.js")).status == 200
+    assert (await client.get("/media_library/0.5.0/loader.js")).status == 200
+    assert "/media_library/0.5.0/loader.js" in hass.data["frontend_extra_module_url"].urls
     assert (await client.get("/media_library/tmdb.svg")).status == 200
     assert (await client.get("/api/media_library/items")).status == 200
     assert "film-serien" in hass.data["frontend_panels"]
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert "film-serien" not in hass.data["frontend_panels"]
+    assert not hass.data["frontend_extra_module_url"].urls
 
 
 async def test_old_storage_is_upgraded(hass, hass_client, hass_storage, hass_admin_user, aioclient_mock):

@@ -108,7 +108,7 @@ Technik: Lit als mitgelieferte Datei, ohne Build-Schritt. Farben, Radien und Abs
 4. **Seite und Titelseite.**
 5. **Heute Abend und Bibliothek.**
 6. **Entdecken und Suche.**
-7. **Kleine Karte für „Fluvy · Zuhause“.** Danach entfällt die alte Karte.
+7. **Kleine Karte für „Fluvy · Zuhause“:** der Vorschlag für heute Abend. Sie ersetzt die alte Karte.
 8. **TV-Modus,** erst nach dem Test mit Google TV im Wohnzimmer.
 
 Bewusst weggelassen: gemeinsame Listen mehrerer Benutzer, Episoden, Wake-on-LAN fürs Schlafzimmer,
