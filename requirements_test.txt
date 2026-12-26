@@ -1,3 +1,17 @@
 pytest-homeassistant-custom-component==0.13.375
 # Must match Home Assistant's own pin; newer releases break the test plugin.
 habluetooth==7.1.2
+# Home Assistant installs these at runtime; the tests need them up front.
+gazetteer-matcher==1.1.0
+ha-ffmpeg==3.2.2
+hass-nabucasa==2.7.0
+hassil==3.12.1
+home-assistant-frontend==20260930.5
+home-assistant-intents==2026.10.6
+mutagen==1.48.1
+openai==3.10.0
+Pillow==12.3.0
+pymicro-vad==1.0.1
+PyNaCl==1.6.2
+pyspeex-noise==1.0.2
+PyTurboJPEG==1.8.3
