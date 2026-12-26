@@ -88,11 +88,16 @@ data:
   person: person.patrick
 ```
 
+## VOD Tracker (optional)
+
+If you run your own VOD Tracker server, WatchDB can import finished movies and seasons from its playback history. It is off by default, shows a preview first and keeps every mark you made. Setup, rules and limits are described in [docs/VOD-TRACKER.md](docs/VOD-TRACKER.md).
+
 ## Data and privacy
 
 - Search terms and title numbers go from Home Assistant to TMDB, together with your API key.
 - Your browser loads pictures directly from TMDB, and a trailer from YouTube only after you press *Trailer*.
 - Watchlist, watched state and ownership stay in Home Assistant.
+- With VOD Tracker enabled, Home Assistant reads the history from your server when you run one of its actions, and sends nothing but the token.
 
 ## Credits
 

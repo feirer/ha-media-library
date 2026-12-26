@@ -165,6 +165,26 @@
           "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
         }
       }
+    },
+    "vod_tracker_preview": {
+      "name": "VOD Tracker: Vorschau",
+      "description": "Zeigt, was ein Import des Wiedergabeverlaufs ändern würde, was unklar ist und was deinen eigenen Markierungen widerspricht. Ändert nichts.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "vod_tracker_sync": {
+      "name": "VOD Tracker: synchronisieren",
+      "description": "Markiert fertig geschaute Filme und Staffeln aus dem Wiedergabeverlauf als gesehen. Was du selbst markiert oder entfernt hast, bleibt so. Vorher die Vorschau ansehen.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
     }
   },
   "selector": {

@@ -34,6 +34,10 @@ def empty_flags() -> dict[str, Any]:
     return deepcopy(_FLAGS)
 
 
+def _marks(item: dict[str, Any]) -> set[int]:
+    return {*item["seasons"], *([0] if item["watched"] else [])}
+
+
 class _MigratingStore(Store[dict[str, Any]]):
     """Store that upgrades files written by earlier versions."""
 
@@ -102,15 +106,19 @@ class LibraryStore:
         await self._store.async_save(self._data)
 
     async def async_save_item(
-        self, user_id: str, media_type: str, tmdb_id: int, changes: dict[str, Any]
+        self, user_id: str, media_type: str, tmdb_id: int, changes: dict[str, Any], *, at: str | None = None
     ) -> dict[str, Any]:
-        """Apply validated changes to one title and remember when each flag was set."""
+        """Apply validated changes to one title and remember when each flag was set: now, or at the given time."""
         key = f"{media_type}:{tmdb_id}"
         user_items = self._data["users"].setdefault(user_id, {})
         item = user_items.setdefault(key, {"media_type": media_type, "tmdb_id": tmdb_id, **empty_flags()})
         for field in ("watchlist", "watched", "ownership"):
             if field in changes and bool(changes[field]) != bool(item[field]):
-                item[f"{field}_at"] = dt_util.utcnow().isoformat() if changes[field] else None
+                item[f"{field}_at"] = (at or dt_util.utcnow().isoformat()) if changes[field] else None
+        # Marks the user removed, 0 for the whole title or a season, so an import does not bring them back.
+        before, after = _marks(item), _marks({**item, **changes})
+        if (cleared := (set(item.get("cleared", [])) | before) - after) or "cleared" in item:
+            item["cleared"] = sorted(cleared)
         item.update(changes)
         await self._store.async_save(self._data)
         return deepcopy(item)

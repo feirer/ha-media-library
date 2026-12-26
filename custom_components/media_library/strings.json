@@ -165,6 +165,26 @@
           "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
         }
       }
+    },
+    "vod_tracker_preview": {
+      "name": "Preview VOD Tracker",
+      "description": "Shows what an import of the playback history would change, what is unclear and what conflicts with your own marks. Changes nothing.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "vod_tracker_sync": {
+      "name": "Import from VOD Tracker",
+      "description": "Marks finished movies and seasons from the playback history as watched. Marks you made or removed stay as they are. Run the preview first.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
     }
   },
   "selector": {

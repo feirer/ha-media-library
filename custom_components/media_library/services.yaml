@@ -15,3 +15,9 @@ update_title:
     tip: {example: "Great pictures, and you liked Blade Runner.", selector: {text: {multiline: true}}}
     tip_from: {example: Jasper, selector: {text: }}
     person: {selector: {entity: {domain: person}}}
+vod_tracker_preview:
+  fields:
+    person: {selector: {entity: {domain: person}}}
+vod_tracker_sync:
+  fields:
+    person: {selector: {entity: {domain: person}}}

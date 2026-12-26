@@ -6,11 +6,11 @@ from datetime import datetime
 from pathlib import Path
 from random import randrange
 
+import voluptuous as vol
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
@@ -35,14 +35,19 @@ from .const import (
 )
 from .storage import LibraryStore
 from .tmdb import TmdbClient
+from .vod_tracker import VOD_TRACKER_SCHEMA, VodTracker
 from .watcher import async_check_titles
 
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+# Everything else is set up in the interface; here the token can come from secrets.yaml.
+CONFIG_SCHEMA = vol.Schema(
+    {vol.Optional(DOMAIN): vol.Schema({vol.Optional("vod_tracker"): VOD_TRACKER_SCHEMA})}, extra=vol.ALLOW_EXTRA
+)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the actions, which do not depend on the entry being loaded."""
-    async_register_actions(hass)
+    vod_tracker = config.get(DOMAIN, {}).get("vod_tracker", {})
+    async_register_actions(hass, VodTracker(hass, vod_tracker) if vod_tracker.get("enabled") else None)
     return True
 
 

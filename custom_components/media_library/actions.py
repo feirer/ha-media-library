@@ -9,11 +9,13 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_TV_LIBRARY, CONF_TV_USER, DOMAIN
 from .services import service_label
 from .tmdb import TmdbError
+from .vod_tracker import VodTracker
 
 _SEARCH_RESULTS = 10
 _PERSON = {vol.Optional("person"): cv.entity_domain("person")}
@@ -116,8 +118,21 @@ async def _update_title(call: ServiceCall) -> dict[str, Any]:
 
 
 @callback
-def async_register_actions(hass: HomeAssistant) -> None:
+def async_register_actions(hass: HomeAssistant, vod_tracker: VodTracker | None = None) -> None:
     """Register the actions; they stay available while the integration reloads."""
+    if vod_tracker:
+
+        async def run(call: ServiceCall) -> dict[str, Any]:
+            user_id, data = await _user_id(call), _data(hass)
+            return await vod_tracker.async_run(
+                data["tmdb"], data["library_store"], user_id, write=call.service == "vod_tracker_sync"
+            )
+
+        # Administrators only: the history covers everyone who uses the tracked accounts.
+        for name, response in (
+            ("vod_tracker_preview", SupportsResponse.ONLY), ("vod_tracker_sync", SupportsResponse.OPTIONAL)
+        ):
+            async_register_admin_service(hass, DOMAIN, name, run, vol.Schema(_PERSON), response)
     hass.services.async_register(DOMAIN, "search", _search, vol.Schema({
         vol.Required("query"): vol.All(cv.string, vol.Length(min=2)), **_PERSON,
     }), SupportsResponse.ONLY)
