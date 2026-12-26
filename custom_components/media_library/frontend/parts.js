@@ -72,7 +72,7 @@ export function watchButtons(app, item, compact) {
   const owned = ownedAs(app.flagsOf(item));
   const tv = app.target;
   // The card has no room for it; on a disc of your own it only starts the scene.
-  const movieNight = service => tv?.movie_night && app.isOn(tv) && (!compact || app.screen)
+  const movieNight = service => tv?.movie_night && (!compact || app.screen)
     ? html`<button class="button" @click=${() => app.movieNight(tv, service)}>${icon('sofa')}${t('Filmabend')}</button>` : nothing;
   if (!services.length) return owned.length
     ? html`<span class="hint">${t('In deinem Besitz: {0}', owned.join(', '))}</span>${movieNight()}`
