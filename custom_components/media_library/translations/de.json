@@ -37,7 +37,8 @@
           "region": "Land und Sprache",
           "services": "Streaming-Dienste",
           "tvs": "Fernseher und TV-Modus",
-          "notifications": "Benachrichtigungen"
+          "notifications": "Benachrichtigungen",
+          "vod_tracker": "VOD Tracker"
         }
       },
       "region": {
@@ -100,7 +101,27 @@
           "notify": "Meldet auf deinem Handy, wenn ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft.",
           "notify_seasons": "Meldet, wenn eine Serie, die du ganz oder teilweise gesehen hast, eine neue Staffel bekommt."
         }
+      },
+      "vod_tracker": {
+        "title": "VOD Tracker",
+        "description": "Übernimmt fertig geschaute Filme und Staffeln aus dem Wiedergabeverlauf deines eigenen VOD Trackers. Von selbst passiert nichts: erst die Aktion „VOD Tracker: Vorschau“ ausführen, dann „VOD Tracker: synchronisieren“.",
+        "data": {
+          "vod_enabled": "VOD Tracker verwenden",
+          "vod_url": "Adresse",
+          "vod_token": "Token",
+          "vod_days": "Tage zurückschauen"
+        },
+        "data_description": {
+          "vod_url": "Muss mit https:// beginnen, ohne /history am Ende.",
+          "vod_token": "Der Nur-Lese-Token für WatchDB. Ein gespeicherter Token wird nicht angezeigt; leer lassen, um ihn zu behalten."
+        }
       }
+    },
+    "error": {
+      "https_required": "Gib eine Adresse ein, die mit https:// beginnt.",
+      "token_required": "Gib den Token ein.",
+      "vod_invalid_auth": "VOD Tracker akzeptiert diesen Token nicht.",
+      "vod_cannot_connect": "VOD Tracker ist nicht erreichbar oder antwortet unerwartet. Prüfe die Adresse."
     }
   },
   "services": {

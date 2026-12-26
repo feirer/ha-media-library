@@ -15,7 +15,6 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_TV_LIBRARY, CONF_TV_USER, DOMAIN
 from .services import service_label
 from .tmdb import TmdbError
-from .vod_tracker import VodTracker
 
 _SEARCH_RESULTS = 10
 _PERSON = {vol.Optional("person"): cv.entity_domain("person")}
@@ -117,22 +116,18 @@ async def _update_title(call: ServiceCall) -> dict[str, Any]:
     return await _describe(call.hass, user_id, *key)
 
 
+async def _vod_tracker(call: ServiceCall) -> dict[str, Any]:
+    user_id, data = await _user_id(call), _data(call.hass)
+    if not (tracker := data["vod_tracker"]):
+        raise ServiceValidationError("VOD Tracker is turned off in the options of WatchDB")
+    return await tracker.async_run(
+        data["tmdb"], data["library_store"], user_id, write=call.service == "vod_tracker_sync"
+    )
+
+
 @callback
-def async_register_actions(hass: HomeAssistant, vod_tracker: VodTracker | None = None) -> None:
+def async_register_actions(hass: HomeAssistant) -> None:
     """Register the actions; they stay available while the integration reloads."""
-    if vod_tracker:
-
-        async def run(call: ServiceCall) -> dict[str, Any]:
-            user_id, data = await _user_id(call), _data(hass)
-            return await vod_tracker.async_run(
-                data["tmdb"], data["library_store"], user_id, write=call.service == "vod_tracker_sync"
-            )
-
-        # Administrators only: the history covers everyone who uses the tracked accounts.
-        for name, response in (
-            ("vod_tracker_preview", SupportsResponse.ONLY), ("vod_tracker_sync", SupportsResponse.OPTIONAL)
-        ):
-            async_register_admin_service(hass, DOMAIN, name, run, vol.Schema(_PERSON), response)
     hass.services.async_register(DOMAIN, "search", _search, vol.Schema({
         vol.Required("query"): vol.All(cv.string, vol.Length(min=2)), **_PERSON,
     }), SupportsResponse.ONLY)
@@ -148,3 +143,8 @@ def async_register_actions(hass: HomeAssistant, vod_tracker: VodTracker | None =
         vol.Optional("tip_from"): vol.All(cv.string, vol.Length(max=40)),
         **_PERSON,
     }), SupportsResponse.OPTIONAL)
+    # Administrators only: the history covers everyone who uses the tracked accounts.
+    for name, response in (
+        ("vod_tracker_preview", SupportsResponse.ONLY), ("vod_tracker_sync", SupportsResponse.OPTIONAL)
+    ):
+        async_register_admin_service(hass, DOMAIN, name, _vod_tracker, vol.Schema(_PERSON), response)

@@ -7,11 +7,9 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import voluptuous as vol
 from aiohttp import ClientError, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -26,29 +24,22 @@ _LIMIT = 500
 _TIMEOUT = ClientTimeout(total=30)
 
 
-def _https(url: str) -> str:
-    if not url.startswith("https://"):
-        raise vol.Invalid("must start with https://, because the token is sent with every request")
-    return url.rstrip("/")
+class VodTrackerError(HomeAssistantError):
+    """The history could not be read."""
 
 
-# Only checks of single values: an error about the whole block would print the token to the log.
-VOD_TRACKER_SCHEMA = vol.Schema({
-    vol.Optional("enabled", default=False): cv.boolean,
-    vol.Required("base_url"): vol.All(cv.url, _https),
-    vol.Required("token"): vol.All(cv.string, str.strip, vol.Length(min=1)),
-    vol.Optional("lookback_days", default=30): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
-})
+class VodTrackerAuthError(VodTrackerError):
+    """VOD Tracker does not accept the token."""
 
 
 class VodTracker:
     """Read the history, compare it with a library and import what is certain."""
 
-    def __init__(self, hass: HomeAssistant, config: dict[str, Any]) -> None:
+    def __init__(self, hass: HomeAssistant, *, url: str, token: str, days: int) -> None:
         self._session = async_get_clientsession(hass)
-        self._base_url = config["base_url"]
-        self._headers = {"Authorization": f"Bearer {config['token']}"}
-        self._lookback = timedelta(days=config["lookback_days"])
+        self._base_url = url.rstrip("/")
+        self._headers = {"Authorization": f"Bearer {token}"}
+        self._lookback = timedelta(days=days)
         # {"users": {user_id: [event]}}; apart from the library, so its own file stays as it is.
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.vod_tracker")
         self._lock = asyncio.Lock()
@@ -63,20 +54,24 @@ class VodTracker:
                 status = response.status
                 data = await response.json(content_type=None) if status == 200 else None
         except (ClientError, TimeoutError):
-            raise HomeAssistantError("VOD Tracker is not reachable") from None
+            raise VodTrackerError("VOD Tracker is not reachable") from None
         except ValueError:
-            raise HomeAssistantError("VOD Tracker sent an unexpected answer") from None
+            raise VodTrackerError("VOD Tracker sent an unexpected answer") from None
         if status in (401, 403):
-            raise HomeAssistantError("VOD Tracker rejected the token")
+            raise VodTrackerAuthError("VOD Tracker rejected the token")
         if status != 200:
-            raise HomeAssistantError(f"VOD Tracker request failed ({status})")
+            raise VodTrackerError(f"VOD Tracker request failed ({status})")
         if isinstance(data, dict):
             # The list may come in an envelope, such as {"sessions": [...]}.
             lists = [value for value in data.values() if isinstance(value, list)]
             data = lists[0] if len(lists) == 1 else None
         if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
-            raise HomeAssistantError("VOD Tracker sent an unexpected answer")
+            raise VodTrackerError("VOD Tracker sent an unexpected answer")
         return data
+
+    async def async_check(self) -> None:
+        """Raise VodTrackerError if the server cannot be used with this address and token."""
+        await self._get("library", limit=1)
 
     async def async_run(
         self, tmdb: TmdbClient, library: LibraryStore, user_id: str, *, write: bool

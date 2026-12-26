@@ -17,6 +17,11 @@ CONF_LG_APPS: Final = "lg_apps"
 CONF_ANDROID_LINKS: Final = "android_links"
 CONF_TV_USER: Final = "tv_user"
 CONF_TV_LIBRARY: Final = "tv_library"
+CONF_VOD_ENABLED: Final = "vod_enabled"
+CONF_VOD_URL: Final = "vod_url"
+CONF_VOD_TOKEN: Final = "vod_token"
+CONF_VOD_DAYS: Final = "vod_days"
+DEFAULT_VOD_DAYS: Final = 30
 EVENT_AVAILABLE: Final = "media_library_available"
 DEFAULT_REGION: Final = "AT"
 # For entries from before the language could be chosen.

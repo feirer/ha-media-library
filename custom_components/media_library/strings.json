@@ -37,7 +37,8 @@
           "region": "Country and language",
           "services": "Streaming services",
           "tvs": "TVs and TV mode",
-          "notifications": "Notifications"
+          "notifications": "Notifications",
+          "vod_tracker": "VOD Tracker"
         }
       },
       "region": {
@@ -100,7 +101,27 @@
           "notify": "Tells you on your phone when a title on your watchlist starts streaming on one of your services.",
           "notify_seasons": "Tells you when a series you have watched, fully or in part, gets a new season."
         }
+      },
+      "vod_tracker": {
+        "title": "VOD Tracker",
+        "description": "Imports finished movies and seasons from the playback history of your own VOD Tracker server. Nothing happens by itself: run the action \"Preview VOD Tracker\" first, then \"Import from VOD Tracker\".",
+        "data": {
+          "vod_enabled": "Use VOD Tracker",
+          "vod_url": "Address",
+          "vod_token": "Token",
+          "vod_days": "Days to look back"
+        },
+        "data_description": {
+          "vod_url": "Has to start with https://, without /history at the end.",
+          "vod_token": "The read-only token for WatchDB. A saved token is not shown; leave the field empty to keep it."
+        }
       }
+    },
+    "error": {
+      "https_required": "Enter an address that starts with https://.",
+      "token_required": "Enter the token.",
+      "vod_invalid_auth": "VOD Tracker does not accept this token.",
+      "vod_cannot_connect": "VOD Tracker cannot be reached or gave an unexpected answer. Check the address."
     }
   },
   "services": {

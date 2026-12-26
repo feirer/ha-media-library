@@ -4,8 +4,7 @@ import json
 from datetime import timedelta
 
 import pytest
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
-from homeassistant.setup import async_setup_component
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.util import dt as dt_util
 
 from custom_components.media_library.const import DOMAIN
@@ -15,7 +14,7 @@ from test_api import API, _custom_integrations, _setup  # noqa: F401
 
 VOD = "https://vod.example.com/api/integrations/watchdb"
 TOKEN = "secret-token"
-CONFIG = {"enabled": True, "base_url": "https://vod.example.com/", "token": TOKEN}
+OPTIONS = {"vod_enabled": True, "vod_url": "https://vod.example.com/", "vod_token": TOKEN}
 MOVIE = {"id": 1, "title": "Dune", "release_date": "2021-09-15"}
 SERIES = {"id": 2, "name": "Dark", "first_air_date": "2017-12-01", "seasons": [
     {"season_number": 0, "episode_count": 1, "air_date": "2017-01-01"},
@@ -53,23 +52,49 @@ def _serve(mock, *plays, history=None):
 @pytest.fixture
 async def vod(hass):
     """Set up WatchDB with VOD Tracker."""
-    assert await async_setup_component(hass, DOMAIN, {DOMAIN: {"vod_tracker": CONFIG}})
-    return await _setup(hass)
+    return await _setup(hass, options=OPTIONS)
 
 
 def _library(hass, entry):
     return hass.data[DOMAIN][entry.entry_id]["library_store"]
 
 
-async def test_off_unless_enabled(hass):
-    assert await async_setup_component(hass, DOMAIN, {DOMAIN: {"vod_tracker": {**CONFIG, "enabled": False}}})
-    assert hass.services.has_service(DOMAIN, "search")
-    assert not hass.services.has_service(DOMAIN, "vod_tracker_sync")
+async def test_off_unless_enabled(hass, hass_admin_user):
+    await _setup(hass)
+    with pytest.raises(ServiceValidationError, match="turned off"):
+        await _run(hass, "vod_tracker_sync", {}, hass_admin_user)
 
 
-@pytest.mark.parametrize("wrong", [{"base_url": "http://vod.example.com"}, {"lookback_days": 0}, {"token": " "}, {"typo": 1}])
-async def test_wrong_settings_do_not_log_the_token(hass, caplog, wrong):
-    assert not await async_setup_component(hass, DOMAIN, {DOMAIN: {"vod_tracker": {**CONFIG, **wrong}}})
+async def test_settings(hass, aioclient_mock, caplog):
+    entry = await _setup(hass, options={"region": "DE"})
+
+    async def save(**values):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "vod_tracker"})
+        assert TOKEN not in str([(key.description, key.default) for key in flow["data_schema"].schema])
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], {"vod_enabled": True, "vod_days": 30, **values})
+        await hass.async_block_till_done()
+        return result
+
+    url = {"vod_url": "https://vod.example.com"}
+    assert (await save(vod_url="http://vod.example.com", vod_token=TOKEN))["errors"] == {"vod_url": "https_required"}
+    assert (await save(**url))["errors"] == {"vod_token": "token_required"}
+    for answer, error in (({"status": 401}, {"vod_token": "vod_invalid_auth"}), ({"status": 404}, {"base": "vod_cannot_connect"})):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(f"{VOD}/library", **answer)
+        result = await save(**url, vod_token=TOKEN)
+        assert result["errors"] == error
+        assert TOKEN not in str([key.description for key in result["data_schema"].schema])
+    assert entry.options == {"region": "DE"}
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{VOD}/library", json=[])
+    await save(**url, vod_token=f" {TOKEN} ")
+    saved = {"region": "DE", "vod_enabled": True, "vod_days": 30, **url, "vod_token": TOKEN}
+    assert entry.options == saved
+    # An empty field keeps the token, also while the import is turned off.
+    await save(**url, vod_enabled=False, vod_days=7)
+    assert entry.options == {**saved, "vod_enabled": False, "vod_days": 7}
     assert TOKEN not in caplog.text
 
 
@@ -96,7 +121,7 @@ async def test_preview_changes_nothing_and_sync_can_be_repeated(hass, hass_admin
     assert [(e["source"], e["provider"], e["season"], e["episode"]) for e in events] == [
         ("vod_tracker", "netflix", None, None), ("vod_tracker", "netflix", 1, 1), ("vod_tracker", "prime", 1, 2),
     ]
-    assert "private-profile" not in json.dumps(hass_storage) and TOKEN not in json.dumps(hass_storage)
+    assert "private-profile" not in json.dumps(hass_storage)
 
     again = await _run(hass, "vod_tracker_sync", {}, hass_admin_user)
     assert (again["changes"], again["new_events"], again["conflicts"]) == ([], [], [])

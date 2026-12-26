@@ -16,6 +16,9 @@ from homeassistant.helpers.selector import (
     EntitySelectorConfig,
     LanguageSelector,
     LanguageSelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -41,10 +44,15 @@ from .const import (
     CONF_TV_LIBRARY,
     CONF_TV_USER,
     CONF_TVS,
+    CONF_VOD_DAYS,
+    CONF_VOD_ENABLED,
+    CONF_VOD_TOKEN,
+    CONF_VOD_URL,
     DEFAULT_LANGUAGE,
     DEFAULT_NOTIFY_TIME,
     DEFAULT_REGION,
     DEFAULT_SERVICES,
+    DEFAULT_VOD_DAYS,
     DOMAIN,
     LANGUAGES,
     TV_PLATFORMS,
@@ -52,6 +60,7 @@ from .const import (
 from .api import tvs
 from .services import lg_sources, service_info, service_label
 from .tmdb import TmdbAuthError, TmdbClient, TmdbError
+from .vod_tracker import VodTracker, VodTrackerAuthError, VodTrackerError
 
 _KEY = {vol.Required(CONF_TMDB_API_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))}
 _LANGUAGE = LanguageSelector(LanguageSelectorConfig(languages=LANGUAGES, native_name=True))
@@ -114,7 +123,7 @@ class MediaLibraryOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Offer the groups."""
-        return self.async_show_menu(step_id="init", menu_options=["region", "services", "tvs", "notifications"])
+        return self.async_show_menu(step_id="init", menu_options=["region", "services", "tvs", "notifications", "vod_tracker"])
 
     @property
     def _settings(self) -> dict[str, Any]:
@@ -197,3 +206,46 @@ class MediaLibraryOptionsFlow(config_entries.OptionsFlow):
             vol.Required(CONF_NOTIFY_SEASONS, default=True): BooleanSelector(),
             vol.Required(CONF_NOTIFY_TIME, default=DEFAULT_NOTIFY_TIME): TimeSelector(),
         }, user_input)
+
+    async def async_step_vod_tracker(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Address and token of a VOD Tracker server."""
+        saved = self.config_entry.options
+        errors = {}
+        if user_input is not None:
+            # The saved token is never sent to the browser, so an empty field means it stays.
+            token = user_input.pop(CONF_VOD_TOKEN, "").strip() or saved.get(CONF_VOD_TOKEN)
+            user_input[CONF_VOD_DAYS] = int(user_input[CONF_VOD_DAYS])
+            if user_input[CONF_VOD_ENABLED]:
+                errors = await self._check_vod_tracker(user_input, token)
+            if not errors:
+                return self.async_create_entry(data={
+                    **{key: value for key, value in saved.items() if key != CONF_VOD_URL},
+                    **user_input, **({CONF_VOD_TOKEN: token} if token else {}),
+                })
+        schema = vol.Schema({
+            vol.Required(CONF_VOD_ENABLED, default=False): BooleanSelector(),
+            vol.Optional(CONF_VOD_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
+            vol.Optional(CONF_VOD_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Required(CONF_VOD_DAYS, default=DEFAULT_VOD_DAYS): NumberSelector(
+                NumberSelectorConfig(min=1, max=365, step=1, mode=NumberSelectorMode.BOX)
+            ),
+        })
+        shown = {key: value for key, value in saved.items() if key != CONF_VOD_TOKEN} | (user_input or {})
+        return self.async_show_form(
+            step_id="vod_tracker", data_schema=self.add_suggested_values_to_schema(schema, shown), errors=errors
+        )
+
+    async def _check_vod_tracker(self, user_input: dict[str, Any], token: str | None) -> dict[str, str]:
+        """Try the address and token and return the error to show, if any."""
+        # The token is part of every request, so it must not travel unencrypted.
+        if not (url := user_input.get(CONF_VOD_URL, "")).startswith("https://"):
+            return {CONF_VOD_URL: "https_required"}
+        if not token:
+            return {CONF_VOD_TOKEN: "token_required"}
+        try:
+            await VodTracker(self.hass, url=url, token=token, days=user_input[CONF_VOD_DAYS]).async_check()
+        except VodTrackerAuthError:
+            return {CONF_VOD_TOKEN: "vod_invalid_auth"}
+        except VodTrackerError:
+            return {"base": "vod_cannot_connect"}
+        return {}

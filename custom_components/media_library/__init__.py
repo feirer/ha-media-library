@@ -6,11 +6,11 @@ from datetime import datetime
 from pathlib import Path
 from random import randrange
 
-import voluptuous as vol
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
@@ -26,28 +26,29 @@ from .const import (
     CONF_REGION,
     CONF_SERVICES,
     CONF_TMDB_API_KEY,
+    CONF_VOD_DAYS,
+    CONF_VOD_ENABLED,
+    CONF_VOD_TOKEN,
+    CONF_VOD_URL,
     DEFAULT_LANGUAGE,
     DEFAULT_NOTIFY_TIME,
     DEFAULT_REGION,
     DEFAULT_SERVICES,
+    DEFAULT_VOD_DAYS,
     DOMAIN,
     PANEL_URL,
 )
 from .storage import LibraryStore
 from .tmdb import TmdbClient
-from .vod_tracker import VOD_TRACKER_SCHEMA, VodTracker
+from .vod_tracker import VodTracker
 from .watcher import async_check_titles
 
-# Everything else is set up in the interface; here the token can come from secrets.yaml.
-CONFIG_SCHEMA = vol.Schema(
-    {vol.Optional(DOMAIN): vol.Schema({vol.Optional("vod_tracker"): VOD_TRACKER_SCHEMA})}, extra=vol.ALLOW_EXTRA
-)
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the actions, which do not depend on the entry being loaded."""
-    vod_tracker = config.get(DOMAIN, {}).get("vod_tracker", {})
-    async_register_actions(hass, VodTracker(hass, vod_tracker) if vod_tracker.get("enabled") else None)
+    async_register_actions(hass)
     return True
 
 
@@ -70,6 +71,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "tmdb": tmdb,
         "settings": settings,
         "library_store": library_store,
+        "vod_tracker": VodTracker(
+            hass, url=settings[CONF_VOD_URL], token=settings[CONF_VOD_TOKEN],
+            days=settings.get(CONF_VOD_DAYS, DEFAULT_VOD_DAYS),
+        ) if settings.get(CONF_VOD_ENABLED) else None,
     }
     # The version is part of the path, so browsers never mix files of two versions.
     static_url = f"/media_library/{(await async_get_integration(hass, DOMAIN)).version}"

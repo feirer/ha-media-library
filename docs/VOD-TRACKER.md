@@ -4,27 +4,12 @@ WatchDB can read the playback history of your own VOD Tracker server and mark fi
 
 ## Setup
 
-1. Put the read-only token for WatchDB into `secrets.yaml`:
-
-   ```yaml
-   vod_tracker_api_token: "…"
-   ```
-
-2. Add this to `configuration.yaml` and restart Home Assistant:
-
-   ```yaml
-   media_library:
-     vod_tracker:
-       enabled: true
-       base_url: "https://vod.example.com"
-       token: !secret vod_tracker_api_token
-       lookback_days: 30
-   ```
-
+1. Open *Settings → Devices & services → WatchDB*, press the gear and choose **VOD Tracker**.
+2. Turn it on and enter the address, such as `https://vod.example.com`, and the read-only token for WatchDB. Both are tried when you save.
 3. Under *Developer tools → Actions* run `media_library.vod_tracker_preview` and read the answer.
 4. If it is right, run `media_library.vod_tracker_sync`.
 
-The key is `media_library`, the internal name of WatchDB. `lookback_days` can be 1 to 365. The address must start with `https://`.
+The number of days to look back is 30 unless you change it, at most 365. The address must start with `https://`. (Version 0.11 used `configuration.yaml` instead; remove that block.)
 
 Both actions need administrator rights or an automation. Without `person` they work on the library of the user who runs them; an automation has to name one:
 
@@ -73,13 +58,14 @@ WatchDB remembers when a mark is removed, and an import does not set it again un
 ## Limits
 
 - **All profiles count.** The import goes into one library, no matter which profile played a title. If `profiles` shows more than one, the history may contain what others watched.
-- **500 entries.** VOD Tracker sends at most 500 entries per request and has no pages. With `limit_reached`, choose fewer `lookback_days` and run the import more often. The library has no time limit, so a title missing there ends up under `review`. The lasting solution would be pages or a feed of changes with stable ids in VOD Tracker.
+- **500 entries.** VOD Tracker sends at most 500 entries per request and has no pages. With `limit_reached`, choose fewer days and run the import more often. The library has no time limit, so a title missing there ends up under `review`. The lasting solution would be pages or a feed of changes with stable ids in VOD Tracker.
 - **The TMDB number is trusted.** If VOD Tracker assigned a wrong one, the preview shows it: `title` is the name at TMDB, `source_title` the one from the service.
 - Seasons whose episodes TMDB does not number from 1 are not ticked.
 - There is no automatic run. An automation can start `vod_tracker_sync`.
 
 ## Privacy
 
-- The token goes only to the configured address, over HTTPS and never to a redirect. It does not appear in logs, error messages, answers or `.storage`.
+- The token goes only to the configured address, over HTTPS and never to a redirect. It does not appear in logs, error messages or answers, and the settings never show it again.
+- Home Assistant keeps it unencrypted in its own configuration (`.storage/core.config_entries`), like the TMDB key, so it is also part of backups.
 - Profile and content ids are not stored or shown.
 - The history covers everyone who uses the tracked accounts, so only administrators may read it.
