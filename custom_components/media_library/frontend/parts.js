@@ -12,27 +12,30 @@ export const icon = name => html`<ha-icon icon="mdi:${name}" aria-hidden="true">
 export const year = item => (item.date || '').slice(0, 4);
 export const ownedAs = flags => ownerships().filter(([id]) => flags.ownership?.includes(id)).map(([, label]) => label);
 
+export const duration = minutes => minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+
 export function facts(item) {
-  const runtime = item.runtime ? (item.runtime >= 60 ? `${Math.floor(item.runtime / 60)} h ${item.runtime % 60} min` : `${item.runtime} min`) : '';
+  const runtime = item.runtime ? duration(item.runtime) : '';
   return [
     item.media_type === 'tv' ? t('Serie') : t('Film'), year(item), runtime, (item.genres || []).slice(0, 2).join(', '),
     item.vote_average ? `★\u00a0${item.vote_average.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : '',
   ].filter(Boolean).join(' · ');
 }
 
-export function poster(app, item, note) {
+export const poster = (app, item, note) => html`<a class="poster" href=${hrefOf(item)}>${posterBody(app, item, note)}</a>`;
+
+export function posterBody(app, item, note) {
   const flags = app.flagsOf(item);
   const services = app.servicesOf(item).map(name => app.labelOf(name));
-  return html`<a class="poster" href=${hrefOf(item)}>
-    <span class="art">${item.poster_path
+  const [, rated = t('Gesehen'), thumbs = ['check']] = ratings().find(([id]) => id === flags.rating) || [];
+  return html`<span class="art">${item.poster_path
       ? html`<img src=${image(item.poster_path, 'w342')} alt="" loading="lazy">`
       : html`<span class="noart">${icon(item.media_type === 'tv' ? 'television-classic' : 'movie-open-outline')}</span>`}
-      ${flags.watched ? html`<span class="badge" role="img" aria-label=${t('Gesehen')}>${icon('check')}</span>`
+      ${flags.watched ? html`<span class="badge" role="img" aria-label=${rated}>${thumbs.map(icon)}</span>`
         : flags.watchlist ? html`<span class="badge" role="img" aria-label=${t('Auf der Merkliste')}>${icon('bookmark')}</span>` : nothing}
     </span>
     <span class="name">${item.title}</span>
-    <span class="sub ${note ? 'note' : ''}">${note || services.join(', ') || ownedAs(flags).join(', ') || year(item) || '\u00a0'}</span>
-  </a>`;
+    <span class="sub ${note ? 'note' : ''}">${note || services.join(', ') || ownedAs(flags).join(', ') || year(item) || '\u00a0'}</span>`;
 }
 
 export const longDate = date => new Date(date).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -60,6 +63,14 @@ export const row = (title, content) => html`<section>
   <div class="row">${content}</div></section>`;
 
 export const posterRow = (app, title, items, note) => row(title, items.map(item => poster(app, item, note?.(item))));
+
+export const bar = progress => html`<span class="bar" role="img" aria-label=${t('{0} % gesehen', Math.round(progress))}><span style="width:${Math.min(progress, 100)}%"></span></span>`;
+
+/** Wide pictures with how far the user got. */
+export const sceneRow = (title, items, note) => html`<div class="scenes">${row(title, items.map(item => html`<a class="poster" href=${hrefOf(item)}>
+  <span class="art">${item.backdrop_path || item.poster_path ? html`<img src=${image(item.backdrop_path || item.poster_path, 'w780')} alt="" loading="lazy">`
+    : html`<span class="noart">${icon(item.media_type === 'tv' ? 'television-classic' : 'movie-open-outline')}</span>`}${bar(item.progress)}</span>
+  <span class="caption"><span class="name">${item.title}</span><span class="sub">${note(item)}</span></span></a>`))}</div>`;
 
 /** Large picture with content on it; without a picture it is a plain card. */
 export const stage = (item, content) => html`<div class="stage ${item.backdrop_path ? 'picture' : ''}">
@@ -109,6 +120,17 @@ export const watchedButton = (app, item) => {
     watched: !watched, ...(item.seasons?.length ? { seasons: watched ? [] : airedSeasons(item) } : {}),
   }));
 };
+
+export const ratings = () => [['down', t('Nicht gut'), ['thumb-down']], ['neutral', t('Geht so'), ['thumbs-up-down']], ['up', t('Gut'), ['thumb-up']], ['double_up', t('Richtig gut'), ['thumb-up', 'thumb-up']]];
+
+/** The user's own rating, offered once a title is watched. Pressing it again takes it back. */
+export function ratingButtons(app, item) {
+  const { watched, rating } = app.flagsOf(item);
+  if (!watched) return nothing;
+  return html`<div class="actions" role="group" aria-label=${t('Deine Bewertung')}><span class="facts">${t('Wie war’s?')}</span>${ratings().map(([id, label, thumbs]) => html`
+    <button class="button thumb ${id}" aria-pressed=${rating === id ? 'true' : 'false'} aria-label=${label} title=${label}
+      @click=${() => app.setFlags(item, { rating: rating === id ? null : id })}>${thumbs.map(name => icon(rating === id ? name : `${name}-outline`))}</button>`)}</div>`;
+}
 
 export function ownershipButton(app, item) {
   const owned = app.flagsOf(item).ownership || [];

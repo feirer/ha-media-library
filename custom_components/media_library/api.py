@@ -12,6 +12,7 @@ import voluptuous as vol
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -26,8 +27,9 @@ from .const import (
     TV_PLATFORMS,
 )
 from .services import service_info
-from .storage import empty_flags
+from .storage import RATINGS, empty_flags
 from .tmdb import TmdbClient, TmdbError
+from .vod_tracker import VodTracker
 
 _CHANGES = vol.Schema(
     {
@@ -37,6 +39,20 @@ _CHANGES = vol.Schema(
         vol.Optional("seasons"): vol.All([vol.All(int, vol.Range(min=1))], lambda v: sorted(set(v))),
         # The page can only dismiss a tip; giving one is an action.
         vol.Optional("tip"): None,
+        vol.Optional("rating"): vol.Any(None, vol.In(RATINGS)),
+    }
+)
+_CHOICE = vol.Schema({vol.Required("titles"): vol.All([{
+    vol.Required("media_type"): vol.In(["movie", "tv"]),
+    vol.Required("tmdb_id"): vol.All(int, vol.Range(min=1)),
+    vol.Required("take"): bool,
+}], vol.Length(min=1))})
+_LINK = vol.Schema(
+    {
+        vol.Required("provider"): str,
+        vol.Required("media_type"): vol.In(["movie", "tv"]),
+        vol.Required("name"): vol.All(str, vol.Length(min=1)),
+        vol.Required("tmdb_id"): vol.Any(None, vol.All(int, vol.Range(min=1))),
     }
 )
 _ROW_LENGTH = 20
@@ -174,6 +190,7 @@ class MediaLibraryConfigView(_View):
             "services": [service_info(hass, settings, name) for name in tmdb.services],
             "tvs": tvs(hass, settings),
             "tv_user": _is_tv_user(request),
+            "history": bool(_entry_data(hass)["vod_tracker"]) and request["hass_user"].is_admin,
             "genres": {"movie": sorted(genres[0]), "tv": sorted(genres[1])},
         })
 
@@ -460,6 +477,74 @@ class MediaLibraryPersonView(_View):
         })
 
 
+class MediaLibraryHistoryView(_View):
+    """What VOD Tracker recorded and what an import would change, for administrators."""
+
+    url = "/api/media_library/history"
+    name = "api:media_library:history"
+
+    @staticmethod
+    def tracker(request: web.Request) -> VodTracker:
+        if not request["hass_user"].is_admin:
+            raise web.HTTPForbidden()
+        if not (tracker := _entry_data(request.app["hass"])["vod_tracker"]):
+            raise web.HTTPNotFound(text="VOD Tracker is turned off")
+        return tracker
+
+    async def _run(self, request: web.Request, choice: dict[tuple[str, int], bool] | None = None) -> web.Response:
+        tracker, tmdb = self.tracker(request), self.tmdb(request)
+        store = _entry_data(request.app["hass"])["library_store"]
+        try:
+            report = await tracker.async_run(tmdb, store, _user_id(request), write=choice is not None, choice=choice)
+        except HomeAssistantError as err:
+            raise web.HTTPBadGateway(text=str(err)) from err
+
+        async def pictured(titles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            # Known to the cache since the report was made.
+            basics = await asyncio.gather(*(tmdb.async_basics(t["media_type"], t["tmdb_id"]) for t in titles))
+            return [{**title, **item} for title, item in zip(titles, self.summaries(request, basics), strict=True)]
+
+        for part in ("changes", "skipped", "conflicts", "played"):
+            report[part] = await pictured(report[part])
+        known = iter(await pictured([title for title in report["in_progress"] if title["tmdb_id"]]))
+        report["in_progress"] = [next(known) if title["tmdb_id"] else title for title in report["in_progress"]]
+        return self.json(report)
+
+    async def get(self, request: web.Request) -> web.Response:
+        """Preview the import."""
+        return await self._run(request)
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Import the chosen titles and remember those to skip."""
+        self.tracker(request)
+        try:
+            titles = _CHOICE(await request.json())["titles"]
+        except (ValueError, vol.Invalid):
+            raise web.HTTPBadRequest(text="Invalid request body") from None
+        return await self._run(request, {(title["media_type"], title["tmdb_id"]): title["take"] for title in titles})
+
+
+class MediaLibraryHistoryLinkView(_View):
+    """Confirm which TMDB title a name in the history means."""
+
+    url = "/api/media_library/history/link"
+    name = "api:media_library:history:link"
+
+    async def post(self, request: web.Request) -> web.Response:
+        tracker = MediaLibraryHistoryView.tracker(request)
+        try:
+            link = _LINK(await request.json())
+        except (ValueError, vol.Invalid):
+            raise web.HTTPBadRequest(text="Invalid request body") from None
+        if link["tmdb_id"]:
+            try:
+                await self.tmdb(request).async_basics(link["media_type"], link["tmdb_id"])
+            except TmdbError as err:
+                raise web.HTTPBadGateway(text=str(err)) from err
+        await tracker.async_link(**link)
+        return self.json(link)
+
+
 class MediaLibraryItemsView(_View):
     """List the current user's locally stored titles."""
 
@@ -483,6 +568,8 @@ def async_register_views(hass: HomeAssistant) -> None:
         MediaLibraryItemView,
         MediaLibraryItemsView,
         MediaLibraryPersonView,
+        MediaLibraryHistoryView,
+        MediaLibraryHistoryLinkView,
     ):
         hass.http.register_view(view)
     hass.data[DOMAIN]["_views_registered"] = True

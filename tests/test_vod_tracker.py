@@ -182,7 +182,7 @@ async def test_unclear_titles_are_only_listed(hass, hass_admin_user, aioclient_m
     no_id, two_ids, other = _play("a"), _play("b", 1), _play("b", 7)
     wrong_type = _play("c", 1, mediaType="episode")
     gone, undated, unnumbered = _play("d", 404), _play("e", 1, endedAt=None), _play("f", 2, episode=(1, None))
-    unfinished, half, old = _play("g", 1, completed=False, endProgress=40), _play("h"), _play("i", 1, ended=_ago(days=40))
+    unfinished, half, old = _play("g", completed=False, endProgress=40), _play("h"), _play("i", 1, ended=_ago(days=40))
     text_id = _play("j", "1")
     plays = no_id, two_ids, other, wrong_type, gone, undated, unnumbered, unfinished, old, text_id
     _serve(aioclient_mock, *plays, history=[p[0] for p in plays if p is not other] + [half[0]] * 2)
@@ -193,6 +193,34 @@ async def test_unclear_titles_are_only_listed(hass, hass_admin_user, aioclient_m
     ]
     assert [(p["title"], p["progress"]) for p in result["in_progress"]] == [("Title g", 40)]
     assert (result["changes"], result["new_events"]) == ([], [])
+    assert _library(hass, vod).get_items(hass_admin_user.id) == []
+
+
+async def test_started_titles(hass, hass_client, aioclient_mock, vod):
+    half = {"completed": False, "endProgress": 40}
+    # The film is listed twice at the service: finished as one entry, stopped as the other.
+    _serve(aioclient_mock, _play("a", 1), _play("b", 1, **half), _play("c", 2, episode=(1, 2), **half),
+           _play("d", **half), _play("e", 404, **half))
+    page = await (await (await hass_client()).get("/api/media_library/history")).json()
+    assert [(p["title"], p["tmdb_id"], p.get("id"), p["episode"]) for p in page["in_progress"]] == [
+        ("Dark", 2, 2, 2), ("Title d", None, None, None), ("Title e", None, None, None),
+    ]
+    assert [t["title"] for t in page["played"]] == ["Dune"]
+
+
+async def test_hidden_titles(hass, hass_client, hass_admin_user, aioclient_mock, vod):
+    """A started title and a series with a single episode can be hidden and shown again."""
+    _serve(aioclient_mock, _play("a", 1, completed=False, endProgress=40), _play("c", 2, episode=(1, 1)))
+    client, url = await hass_client(), "/api/media_library/history"
+
+    async def choose(take):
+        titles = [{"media_type": "movie", "tmdb_id": 1, "take": take}, {"media_type": "tv", "tmdb_id": 2, "take": take}]
+        assert (await client.post(url, json={"titles": titles})).status == 200
+        page = await (await client.get(url)).json()
+        return [[t["title"] for t in page[part]] for part in ("in_progress", "played", "skipped")]
+
+    assert await choose(False) == [[], [], ["Dark", "Dune"]]
+    assert await choose(True) == [["Dune"], ["Dark"], []]
     assert _library(hass, vod).get_items(hass_admin_user.id) == []
 
 
@@ -228,3 +256,63 @@ async def test_only_for_administrators(hass, hass_admin_user, hass_read_only_use
     await _run(hass, "vod_tracker_sync", {"person": "person.guest"}, hass_admin_user)
     assert _library(hass, vod).get_item(hass_read_only_user.id, "movie", 1)["watched"] is True
     assert _library(hass, vod).get_items(hass_admin_user.id) == []
+
+
+async def test_the_page_shows_assigns_and_imports(hass, hass_client, hass_admin_user, aioclient_mock, vod):
+    unknown = _play("e", episode=(2, 1)), _play("x", episode=(1, 1), completed=False)
+    _serve(aioclient_mock, _play("m", 1), *unknown)
+    for media_type in ("movie", "tv"):
+        aioclient_mock.get(f"{API}/genre/{media_type}/list", json={"genres": []})
+    client = await hass_client()
+    url = "/api/media_library/history"
+    assert (await (await client.get("/api/media_library/config")).json())["history"] is True
+
+    page = await (await client.get(url)).json()
+    assert [(t["title"], t["id"], t["set"], t["providers"], t["flags"]["watched"]) for t in page["changes"]] == [("Dune", 1, {"watched": True}, ["netflix"], False)]
+    assert [(r["show_title"], r["media_type"], r["reason"]) for r in page["review"]] == [("Show", "tv", "no_tmdb_id")]
+    assert "private-profile" not in json.dumps(page) and TOKEN not in json.dumps(page)
+
+    link = {"provider": "netflix", "media_type": "tv", "name": "Show", "tmdb_id": 2}
+    for wrong in ({}, {**link, "tmdb_id": 0}, {**link, "media_type": "person"}, {**link, "name": ""}):
+        assert (await client.post(f"{url}/link", json=wrong)).status == 400
+    assert (await client.post(f"{url}/link", json={**link, "media_type": "movie", "tmdb_id": 404})).status == 502
+    assert (await client.post(f"{url}/link", json=link)).status == 200
+    page = await (await client.get(url)).json()
+    assert (page["review"], page["links"]) == ([], [link])
+    assert ("Dark", {"seasons": [2]}) in [(t["title"], t["set"]) for t in page["changes"]]
+    assert ("Dark", 2, 1) in [(t["title"], t["season"], t["episode"]) for t in page["played"]]
+    assert _library(hass, vod).get_items(hass_admin_user.id) == []
+
+    movie, series = {"media_type": "movie", "tmdb_id": 1}, {"media_type": "tv", "tmdb_id": 2}
+    for wrong in ({}, {"titles": []}, {"titles": [movie]}, {"titles": [{**movie, "take": "no"}]}):
+        assert (await client.post(url, json=wrong)).status == 400
+    # Only what was named is imported.
+    page = await (await client.post(url, json={"titles": [{**series, "take": True}]})).json()
+    assert (page["written"], [t["title"] for t in page["changes"]]) == (True, ["Dark"])
+    assert _library(hass, vod).get_item(hass_admin_user.id, "movie", 1) is None
+    # What was left out stays out, also for the action, until it is wanted after all.
+    await client.post(url, json={"titles": [{**movie, "take": False}]})
+    await _run(hass, "vod_tracker_sync", {}, hass_admin_user)
+    page = await (await client.get(url)).json()
+    assert (page["changes"], [t["title"] for t in page["skipped"]]) == ([], ["Dune"])
+    assert _library(hass, vod).get_item(hass_admin_user.id, "movie", 1) is None
+    await client.post(url, json={"titles": [{**movie, "take": True}]})
+    assert _library(hass, vod).get_item(hass_admin_user.id, "movie", 1)["watched"] is True
+    page = await (await client.get(url)).json()
+    assert (page["changes"], page["skipped"], len(page["played"]), page["conflicts"]) == ([], [], 2, [])
+    # Undoing the assignment keeps what was imported.
+    await client.post(f"{url}/link", json={**link, "tmdb_id": None})
+    page = await (await client.get(url)).json()
+    assert (len(page["review"]), page["links"]) == (1, [])
+    assert _library(hass, vod).get_item(hass_admin_user.id, "tv", 2)["seasons"] == [2]
+
+
+async def test_the_page_is_closed_to_others(hass, hass_client, hass_read_only_access_token, vod):
+    client = await hass_client(hass_read_only_access_token)
+    for method, url in (("get", "history"), ("post", "history"), ("post", "history/link")):
+        assert (await getattr(client, method)(f"/api/media_library/{url}")).status == 403
+
+
+async def test_the_page_without_vod_tracker(hass, hass_client):
+    await _setup(hass)
+    assert (await (await hass_client()).get("/api/media_library/history")).status == 404

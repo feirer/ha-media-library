@@ -33,6 +33,14 @@ export const ENGLISH = {
   'Du hast noch nichts als gesehen markiert.': 'You have not marked anything as watched yet.', 'Du hast noch nichts als Besitz eingetragen.': 'You have not marked anything as owned yet.',
   '{0} Staffel gesehen': '{0} season watched', '{0} Staffeln gesehen': '{0} seasons watched',
   'Jetzt streambar': 'Streaming now', 'Zuletzt hinzugefügt': 'Recently added', 'Titel': 'Title',
+  'Verlauf': 'History', 'Neu als gesehen': 'New as watched', '{0} von {1} als gesehen übernehmen': 'Mark {0} of {1} as watched', 'Nichts davon übernehmen': 'Import none of these',
+  'Tippe auf ein Poster, um den Titel abzuwählen. Abgewählte Titel werden beim Übernehmen ausgeblendet.': 'Tap a poster to leave the title out. Titles left out are hidden when you import.',
+  '{0} % gesehen': '{0} % watched', 'noch {0}': '{0} left', 'Deine Bewertung': 'Your rating', 'Wie war’s?': 'How was it?',
+  'Noch nicht bewertet': 'Not rated yet', 'Nicht gut': 'Not good', 'Geht so': 'So-so', 'Gut': 'Good', 'Richtig gut': 'Really good', 'Ausgeblendet': 'Hidden', 'Ausblenden': 'Hide', '{0} ausblenden': 'Hide {0}', 'Wieder anzeigen': 'Show again', 'Doch übernehmen': 'Import after all', 'Nicht zugeordnet': 'Not assigned', 'Zuordnen': 'Assign',
+  'Welcher Titel ist gemeint?': 'Which title is it?', 'Zuletzt gesehen': 'Recently watched', 'Angefangen': 'Started', 'Von dir zugeordnet': 'Assigned by you', 'Lösen': 'Undo',
+  'Von dir entfernt, bleibt so': 'Removed by you, stays that way', 'Noch kein Verlauf.': 'No history yet.', 'VOD Tracker ist nicht erreichbar.': 'VOD Tracker cannot be reached.',
+  'Staffel {0}, Folge {1}': 'Season {0}, episode {1}', 'Staffeln: {0}': 'Seasons: {0}', 'Der Verlauf ist länger als 500 Einträge, ältere fehlen.': 'The history has more than 500 entries, older ones are missing.',
+  'Der Verlauf enthält mehrere Profile. Prüfe, ob alles von dir ist.': 'The history contains several profiles. Check that all of this is yours.',
 };
 
 let language;

@@ -21,7 +21,7 @@ export class MediaLibraryApp extends LitElement {
     const old = this._hass;
     this._hass = hass;
     setLanguage(hass.language);
-    if (!old) this.start();
+    if (!old) this.ready = this.start();
     if (!old || old.language !== hass.language || old.dockedSidebar !== hass.dockedSidebar || this.config.tvs.some(tv => old.states[tv.entity_id] !== hass.states[tv.entity_id])) this.requestUpdate();
   }
   get hass() { return this._hass; }

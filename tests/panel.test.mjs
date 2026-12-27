@@ -6,12 +6,13 @@ globalThis.HTMLElement = class {};
 globalThis.document = { createTreeWalker: () => ({}), createComment: () => ({}) };
 const base = '../custom_components/media_library/frontend/';
 const { discoverQuery, newDiscover, periods } = await import(`${base}discover.js`);
+const { chosen, groups, recent } = await import(`${base}history.js`);
 const { pick, tonightOf } = await import(`${base}home.js`);
 const { ENGLISH, locale, setLanguage, t } = await import(`${base}i18n.js`);
 const { nextBox } = await import(`${base}remote.js`);
 const { select } = await import(`${base}library.js`);
 const { age, lifeFacts, selectTitles } = await import(`${base}person.js`);
-const { airedSeasons, facts } = await import(`${base}parts.js`);
+const { airedSeasons, duration, facts } = await import(`${base}parts.js`);
 setLanguage('de');
 
 test('the choice for tonight only counts for the same day', () => {
@@ -44,6 +45,12 @@ test('the library sorts by when a title was added and keeps undated ones last', 
   assert.deepEqual(ids({ sort: 'title' }), [1, 3, 2]);
   assert.deepEqual(ids({ type: 'tv' }), [3]);
   assert.deepEqual(ids({ streamable: true }), [2]);
+});
+
+test('episodes without an assignment are grouped by series and service', () => {
+  const episode = (provider, show_title, n) => ({ provider, media_type: 'tv', show_title, title: `Folge ${n}` });
+  const found = groups([episode('prime', 'A', 1), episode('prime', 'A', 2), episode('netflix', 'A', 1), { provider: 'prime', media_type: 'movie', title: 'A' }, { provider: 'prime', media_type: null, title: 'B' }, { provider: 'prime', media_type: 'tv', show_title: null }]);
+  assert.deepEqual(found.map(g => [g.provider, g.media_type, g.name, g.count]), [['prime', 'tv', 'A', 2], ['netflix', 'tv', 'A', 1], ['prime', 'movie', 'A', 1]]);
 });
 
 test('discover sends only the filters in use', () => {
@@ -107,4 +114,31 @@ test('the symbol in the sidebar exists', async () => {
   const python = readFileSync(new URL('../custom_components/media_library/__init__.py', import.meta.url), 'utf8');
   const [, set, name] = python.match(/sidebar_icon="([^:]+):([^"]+)"/);
   assert.match((await window.customIcons[set].getIcon(name)).path, /^M/);
+});
+
+test('titles that were switched off are sent as left out', () => {
+  assert.deepEqual(chosen([{ media_type: 'movie', id: 1, title: 'A' }, { media_type: 'tv', id: 1 }], new Set(['tv:1'])), [
+    { media_type: 'movie', tmdb_id: 1, take: true }, { media_type: 'tv', tmdb_id: 1, take: false },
+  ]);
+});
+
+test('watched titles can be filtered by the own rating', () => {
+  const item = (id, flags) => ({ id, title: String(id), media_type: 'movie', flags });
+  const items = [item(1, { watched: true, rating: 'up' }), item(2, { watched: true }), item(3, { seasons: [1] }), item(4, { watched: true, rating: 'down', ownership: ['other'] })];
+  const ids = (rating, part = 'watched') => select(items, part, { type: 'all', streamable: false, sort: 'title', rating }, i => i.flags).map(i => i.id);
+  assert.deepEqual([ids('all'), ids('up'), ids('none'), ids('up', 'ownership')], [[1, 2, 3, 4], [1], [2], [4]]);
+});
+
+test('a duration is shown in hours and minutes', () => {
+  assert.deepEqual([45, 60, 115].map(duration), ['45 min', '1 h 0 min', '1 h 55 min']);
+});
+
+test('the start page shows each started title once', () => {
+  const started = (id, ended_at, progress = 40) => ({ media_type: 'tv', id, ended_at, progress });
+  const found = recent({
+    in_progress: [started(1, '2026-12-01'), started(1, '2026-12-03'), started(2, '2026-12-04'), started(3, '2026-12-05', 2), started(undefined, '2026-12-06')],
+    played: [{ media_type: 'movie', id: 1 }],
+  });
+  assert.deepEqual(found.started.map(i => [i.id, i.ended_at]), [[2, '2026-12-04'], [1, '2026-12-03']]);
+  assert.deepEqual(found.played.map(i => i.id), [1]);
 });

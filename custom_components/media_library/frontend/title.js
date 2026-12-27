@@ -1,6 +1,7 @@
+import { progressOf } from './history.js';
 import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
-import { BASE, about, airedSeasons, facts, failed, icon, image, longDate, ownershipButton, poster, posterRow, row, stage, waiting, watchButtons, watchedButton, watchlistButton, year } from './parts.js';
+import { BASE, about, airedSeasons, facts, failed, icon, image, longDate, ownershipButton, poster, posterRow, ratingButtons, row, stage, waiting, watchButtons, watchedButton, watchlistButton, year } from './parts.js';
 
 function seasonList(app, item) {
   const seen = app.flagsOf(item).seasons || [];
@@ -42,10 +43,10 @@ export function titleView(app) {
   if (!item) return entry.error ? failed(() => { app.load(app.path, `item${app.path}`); app.requestUpdate(); }) : waiting();
   return html`${stage(item, html`
       ${item.poster_path ? html`<img class="cover" src=${image(item.poster_path, 'w342')} alt="">` : nothing}
-      <div class="words"><h1>${item.title}</h1><p class="facts">${facts(item)}</p>
+      <div class="words"><h1>${item.title}</h1><p class="facts">${facts(item)}</p>${progressOf(app, item)}
         <div class="actions">${watchButtons(app, item)}
           ${item.trailer && (!app.screen || app.target?.platform === 'androidtv_remote') ? html`<button class="button" @click=${() => app.playTrailer(item.trailer)}>${icon('movie-play-outline')}Trailer</button>` : nothing}</div>
-        <div class="actions">${watchlistButton(app, item)}${watchedButton(app, item)}${ownershipButton(app, item)}</div></div>`)}
+        <div class="actions">${watchlistButton(app, item)}${watchedButton(app, item)}${ownershipButton(app, item)}</div>${ratingButtons(app, item)}</div>`)}
     ${tip(app, item)}
     <section><h2>${t('Handlung')}</h2>${about(app, entry, item.overview || t('Keine Beschreibung verfügbar.'), titleDetails(item))}</section>
     ${item.collection?.parts.length ? collection(app, item) : nothing}

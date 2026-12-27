@@ -161,8 +161,24 @@ async def test_flags_remember_when_they_were_set(hass, hass_client):
     assert (await save(watchlist=False))["watchlist_at"] is None
 
 
+async def test_only_watched_titles_have_a_rating(hass, hass_client):
+    await _setup(hass)
+    client = await hass_client()
+
+    async def rating(**changes):
+        return (await (await client.post("/api/media_library/item/movie/1", json=changes)).json())["rating"]
+
+    assert await rating(rating="up") is None
+    assert await rating(watched=True) is None
+    assert await rating(rating="double_up") == "double_up"
+    assert await rating(watchlist=True) == "double_up"
+    assert await rating(rating=None) is None
+    await rating(rating="down")
+    assert await rating(watched=False) is None
+
+
 @pytest.mark.parametrize("body", [
-    {"ownership": "blu_ray"}, {"ownership": ["dvd"]}, {"watched": "yes"}, {"seasons": [0]}, {"tmdb_id": 5}, [], None,
+    {"ownership": "blu_ray"}, {"ownership": ["dvd"]}, {"watched": "yes"}, {"seasons": [0]}, {"tmdb_id": 5}, {"rating": 5}, [], None,
 ])
 async def test_invalid_flags_are_rejected(hass, hass_client, body):
     await _setup(hass)

@@ -42,6 +42,12 @@ option{background:var(--card);color:var(--text)}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--accent);flex:none}
 .card{border-radius:var(--round);background:var(--card);box-shadow:inset 0 0 0 1px var(--line);padding:8px 12px}
 .list label+label{border-top:1px solid var(--line)}.list .sub{margin-left:auto;text-align:right}
+.line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;min-height:52px;padding:4px 8px}.line+.line,.grid+.line{border-top:1px solid var(--line)}.line>.sub{margin-left:auto}.line+.sub{padding:8px 8px 12px}.card>.grid{padding:0 8px 16px}
+.bar{display:block;height:4px;overflow:hidden;background:rgb(255 255 255/.32)}.bar>span{display:block;height:100%;background:#fff}.art .bar{position:absolute;inset:auto 0 0}
+.scenes .art{aspect-ratio:16/9}.scenes .row{grid-auto-columns:calc((100% - (var(--n) - 1)*var(--gap))/var(--n)*2 + var(--gap))}.caption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}
+.progress{display:grid;gap:8px;max-width:420px}.progress .bar,.line .bar{border-radius:2px}.line .bar{width:120px;margin-top:4px;background:var(--line)}.line .bar>span{background:var(--text)}.stage:not(.picture) .bar{background:var(--line)}.stage:not(.picture) .bar>span{background:var(--text)}
+.thumb{min-width:52px;padding:0 14px;gap:2px}
+section>.note{margin-bottom:12px}section>.grid+.actions{margin-top:20px}.hideable{position:relative;min-width:0}.hideable>.round{position:absolute;top:4px;left:4px;background:rgb(10 10 12/.78);color:#fff}.tick{position:absolute;top:8px;left:8px;display:flex;padding:4px;border-radius:50%;background:rgb(10 10 12/.78);color:#fff}.pick[aria-pressed=false]>:not(.tick){opacity:.4}.pick{position:relative;padding:0;border:0;background:none;text-align:left;cursor:pointer}
 .about{display:grid;grid-template-columns:minmax(0,68ch) minmax(180px,1fr);gap:20px 56px;align-items:start}
 .prose{font-size:17px;line-height:1.65;white-space:pre-line;overflow-wrap:break-word}.prose.clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 dl,dd{margin:0}dl{display:grid;gap:14px}dt{color:var(--soft);font-size:13px}dd{line-height:1.4;overflow-wrap:anywhere}
@@ -80,7 +86,7 @@ dialog{border:0;padding:0;color:var(--text);background:var(--card)}dialog::backd
 @container(min-width:850px){.app>*{--n:6}}
 @container(min-width:1300px){.app>*{--n:8}}
 @container(max-width:849px){.wide{display:none}.slim{display:inline-flex}.about{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
-@container(max-width:599px){.onstage{gap:16px;flex-direction:column;align-items:flex-start}header nav a{padding:0 8px}.list label{flex-wrap:wrap;padding:8px}.list .sub{margin-left:32px;width:100%;text-align:left}}
+@container(max-width:599px){.actions>.facts{flex-basis:100%}.onstage{gap:16px;flex-direction:column;align-items:flex-start}header nav a{padding:0 8px}.list label{flex-wrap:wrap;padding:8px}.list .sub{margin-left:32px;width:100%;text-align:left}}
 /* TV mode: room for overscan, one clear frame, nothing that needs a pointer. */
 .app.tv{padding:16px 48px 27px;font-size:16px}.app.tv>*{--n:6;--gap:16px}
 .tv header{position:static}.tv header nav a{font-size:18px;padding:0 16px}

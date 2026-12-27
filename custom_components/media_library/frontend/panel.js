@@ -3,6 +3,7 @@ import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
 import { styles } from './styles.js';
 import { discoverView, loadDiscover, newDiscover } from './discover.js';
+import { loadHistory } from './history.js';
 import { homeView } from './home.js';
 import { libraryView } from './library.js';
 import { loadPerson, personView } from './person.js';
@@ -20,7 +21,8 @@ class MediaLibraryPanel extends MediaLibraryApp {
 
   discover = newDiscover();
   search = { q: '', type: 'all', hideWatched: false, results: null, error: false };
-  library = { type: 'all', streamable: false, sort: 'added' };
+  library = { type: 'all', streamable: false, sort: 'added', rating: 'all' };
+  history = { open: null, found: null, busy: false, off: new Set() };
   trailer = null;
   _scroll = new Map();
   // Position of the focused element by page, for the way back in TV mode.
@@ -132,14 +134,20 @@ class MediaLibraryPanel extends MediaLibraryApp {
     this._path = this.path;
     this.trailer = null;
     const [view, id] = this.path.split('/').filter(Boolean);
-    if (!view) this.load('home', 'home');
-    else if (view === 'library') this.load('items', 'items');
+    if (!view) {
+      this.load('home', 'home');
+      this.ready.then(() => { if (this.config.history) loadHistory(this); });
+    }
+    else if (view === 'library') { this.load('items', 'items'); if (id === 'history') loadHistory(this); }
     else if (view === 'discover') { if (!this.discover.items) loadDiscover(this); }
     else if (view === 'person' && /^\d+$/.test(id)) loadPerson(this);
-    else if ((view === 'movie' || view === 'tv') && /^\d+$/.test(id)) this.load(this.path, `item/${view}/${id}`).then(() => {
-      const item = this.store[`/${view}/${id}`].value;
-      if (item) this.annotate([...item.related, ...(item.collection?.parts || [])]);
-    });
+    else if ((view === 'movie' || view === 'tv') && /^\d+$/.test(id)) {
+      this.ready.then(() => { if (this.config.history && !this.store.history?.value) loadHistory(this); });
+      this.load(this.path, `item/${view}/${id}`).then(() => {
+        const item = this.store[`/${view}/${id}`].value;
+        if (item) this.annotate([...item.related, ...(item.collection?.parts || [])]);
+      });
+    }
   }
 
   updated() {

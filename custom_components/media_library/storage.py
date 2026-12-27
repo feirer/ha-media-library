@@ -26,7 +26,10 @@ _FLAGS: dict[str, Any] = {
     "seasons": [],
     # {"text", "from", "at"}; missing in titles saved before 0.8.
     "tip": None,
+    # One of RATINGS, only for watched titles; missing in titles saved before 0.13.
+    "rating": None,
 }
+RATINGS = ("down", "neutral", "up", "double_up")
 
 
 def empty_flags() -> dict[str, Any]:
@@ -120,5 +123,7 @@ class LibraryStore:
         if (cleared := (set(item.get("cleared", [])) | before) - after) or "cleared" in item:
             item["cleared"] = sorted(cleared)
         item.update(changes)
+        if not item["watched"]:
+            item["rating"] = None
         await self._store.async_save(self._data)
         return deepcopy(item)

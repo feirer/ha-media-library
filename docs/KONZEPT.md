@@ -100,7 +100,7 @@ Technik: Lit als mitgelieferte Datei, ohne Build-Schritt. Farben, Radien und Abs
 - Der LG-Browser taugt nicht als TV-Modus: webOS 3.x hat Chromium 38, webOS 5.x Chromium 68. Home Assistant verlangt mindestens Chrome 67.
 - Im TV-Modus fehlen die Auswahllisten für Genre, Jahr, Bewertung und Sortierung sowie der Besitz.
 - Einzelne Titel öffnen ist nur für Netflix auf Google TV dokumentiert und braucht die Netflix-Nummer des Titels.
-- Kein „Weiterschauen“: Die Dienste geben den Fortschritt nicht weiter, nur ein eigener VOD Tracker kennt ihn.
+- Kein „Weiterschauen“: Die Dienste geben den Fortschritt nicht weiter, nur ein eigener VOD Tracker kennt ihn. Ist er eingerichtet, zeigt die Startseite „Angefangen“.
 - „Neu bei Netflix“ geht nicht, nur „Neu erschienen, bei deinen Diensten“.
 
 ## Umsetzungsreihenfolge

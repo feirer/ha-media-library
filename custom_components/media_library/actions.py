@@ -68,6 +68,7 @@ async def _describe(hass: HomeAssistant, user_id: str, media_type: str, tmdb_id:
         "services": [service_label(name) for name in title["services"]],
         "watchlist": flags.get("watchlist", False),
         "watched": flags.get("watched", False),
+        "user_rating": flags.get("rating"),
         "tip": flags.get("tip"),
     }
 
