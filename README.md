@@ -25,7 +25,7 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 ## Setup
 
 1. Obtain a personal TMDB **v3 API key** from <https://www.themoviedb.org/settings/api>.
-2. Install this repository as a HACS custom integration, or copy `custom_components/media_library` into your `custom_components` folder, then restart Home Assistant.
+2. Install this repository as a HACS custom integration, or copy `custom_components/media_library` into your `custom_components` folder, then restart Home Assistant. After an update, the page and *Settings → System → Repairs* tell administrators that a restart is needed and offer it.
 3. Add **WatchDB** in *Settings → Devices & services* and enter the key, your country and the language there. The key is checked right away; to replace it later, choose *Reconfigure* in the entry's menu.
 4. Open the integration's options and go through the four groups below.
 
@@ -69,25 +69,64 @@ For automations, the event `media_library_available` carries `user_id`, `media_t
 
 ## Actions for assistants
 
-An assistant with access to Home Assistant, or an automation, can work with a library:
+An assistant with access to Home Assistant, or an automation, can work with a library. These are normal Home Assistant actions, so they use its login and need no extra token:
 
 | Action | Purpose |
 | --- | --- |
 | `media_library.search` | Finds titles by name (`query`) and returns their TMDB numbers, your services and what is saved about them. `rating` is TMDB's, `user_rating` your own: `down`, `neutral`, `up` or `double_up`. |
-| `media_library.get_titles` | Returns a `list`: `watchlist`, `watched` or `tips`. |
-| `media_library.update_title` | Sets `watchlist` or `watched` for a title, or leaves a `tip` with a reason. Needs `media_type` (`movie` or `tv`) and `tmdb_id` from the search. |
+| `media_library.get_titles` | Returns a `list`: `watchlist`, `watched`, `owned` or `tips`. |
+| `media_library.update_title` | Sets `watchlist` or `watched`, adds or removes seasons (`seasons_add`, `seasons_remove`) and ownership (`ownership_add`, `ownership_remove`), or leaves a `tip`. |
+| `media_library.add_recommendation`, `remove_recommendation` | Leaves a tip with a `reason` and who it is `from`, or takes it away. |
+| `media_library.add_reminder` | Reminds of a title at `remind_at`, with an optional `note`. |
+| `media_library.list_reminders`, `complete_reminder`, `remove_reminder` | Lists reminders with their ids, marks one as done or deletes it by `reminder_id`. |
+| `media_library.amazon_purchases_preview`, `amazon_purchases_import` | See [Amazon purchases](#amazon-purchases-one-time-import). |
 
-Tips appear in a row of their own on the start page until the title is saved, watched or dismissed. Without `person` the library of the user who runs the action is used. With `person: person.name` it is that person's; only administrators and automations may do that. None of these actions starts anything on a TV.
+Titles are named by `media_type` (`movie` or `tv`) and `tmdb_id` from the search. Only what is given changes, and running an action twice changes nothing more; `changed` in the answer lists what did. Without `person` the library of the user who runs the action is used. With `person: person.name` it is that person's; only administrators and automations may do that. None of these actions starts anything on a TV.
 
 ```yaml
 action: media_library.update_title
 data:
   media_type: movie
   tmdb_id: 438631
-  tip: Great pictures, and you liked Blade Runner.
-  tip_from: Jasper
+  ownership_add: Amazon Prime Video – digital gekauft
   person: person.patrick
 ```
+
+Ownership is `blu_ray`, `amazon_digital` or `other`, or the label the answers show. Seasons have to be released; when all are ticked, the series counts as watched.
+
+```yaml
+action: media_library.add_recommendation
+data:
+  media_type: movie
+  tmdb_id: 438631
+  reason: Great pictures, and you liked Blade Runner.
+  from: Jasper
+  person: person.patrick
+```
+
+Recommendations appear in a row of their own on the start page until the title is saved, watched or dismissed. They never put a title on the watchlist and notify nobody.
+
+```yaml
+action: media_library.add_reminder
+data:
+  media_type: movie
+  tmdb_id: 438631
+  remind_at: "2027-01-03T19:00:00+01:00"
+  note: Watch it together
+  person: person.patrick
+```
+
+At that time a notification appears in Home Assistant and on the person's phones with the app, and the event `media_library_reminder` carries `user_id`, `media_type`, `tmdb_id`, `title` and `note`. Reminders survive a restart; one that was missed follows after the start. Notifications in Home Assistant itself are visible to all its users.
+
+### Amazon purchases (one-time import)
+
+Amazon has no interface for bought movies and series. WatchDB can read the list from the data Amazon sends on request in its privacy settings: `Purchases and Rentals.csv` in the Prime Video folder. This is a manual one-time import, nothing is ever fetched from Amazon.
+
+1. Under *Developer tools → Actions* choose `media_library.amazon_purchases_preview`, upload the file and run it. An assistant sends the file to `/api/file_upload` of Home Assistant and passes the `file_id` as `file`.
+2. Read the answer. `importable` titles are certain. `ambiguous` ones come with candidates and are never imported; add them with `update_title` and `ownership_add`.
+3. Run `media_library.amazon_purchases_import` with `confirm: true`. It imports exactly what the last preview showed; a restart or changed settings discard the preview.
+
+Rentals, refunds and deleted purchases are left out, and a season listed with all its episodes counts once. A title is certain if exactly one at TMDB has that name and was out when you bought it. Ownership is kept per title: a series counts as owned with a single season, the preview names the seasons. Home Assistant deletes the file as soon as it is read. Order numbers are neither stored nor returned.
 
 ## VOD Tracker (optional)
 

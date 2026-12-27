@@ -27,6 +27,7 @@ from .const import (
     TV_PLATFORMS,
 )
 from .services import service_info
+from .restart import async_waiting_version
 from .storage import RATINGS, empty_flags
 from .tmdb import TmdbClient, TmdbError
 from .vod_tracker import VodTracker
@@ -191,6 +192,8 @@ class MediaLibraryConfigView(_View):
             "tvs": tvs(hass, settings),
             "tv_user": _is_tv_user(request),
             "history": bool(_entry_data(hass)["vod_tracker"]) and request["hass_user"].is_admin,
+            # Only administrators can restart.
+            "waiting_version": await async_waiting_version(hass) if request["hass_user"].is_admin else None,
             "genres": {"movie": sorted(genres[0]), "tv": sorted(genres[1])},
         })
 

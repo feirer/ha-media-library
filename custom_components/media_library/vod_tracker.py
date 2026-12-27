@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .storage import LibraryStore
-from .tmdb import TmdbClient, TmdbError
+from .tmdb import TmdbClient, TmdbError, aired_seasons
 
 SOURCE = "vod_tracker"
 _API = "/api/integrations/watchdb"
@@ -295,12 +295,7 @@ def _decide(
     for event in events:
         seen[event["season"]].add(event["episode"])
     upcoming = (title.get("next_episode_to_air") or {}).get("season_number")
-    today = dt_util.now().date().isoformat()
-    aired = {
-        season["season_number"]: season.get("episode_count") or 0
-        for season in title.get("seasons", [])
-        if season["season_number"] > 0 and season.get("air_date") and season["air_date"] <= today
-    }
+    aired = aired_seasons(title)
     ticked = set(flags.get("seasons", []))
     complete = {
         number for number, count in aired.items()

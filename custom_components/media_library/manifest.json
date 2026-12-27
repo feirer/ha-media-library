@@ -9,6 +9,7 @@
   ],
   "config_flow": true,
   "dependencies": [
+    "file_upload",
     "http",
     "panel_custom"
   ],
@@ -16,5 +17,5 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "requirements": [],
-  "version": "0.13.0"
+  "version": "0.14.0"
 }

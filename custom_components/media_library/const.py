@@ -23,12 +23,17 @@ CONF_VOD_TOKEN: Final = "vod_token"
 CONF_VOD_DAYS: Final = "vod_days"
 DEFAULT_VOD_DAYS: Final = 30
 EVENT_AVAILABLE: Final = "media_library_available"
+EVENT_REMINDER: Final = "media_library_reminder"
 DEFAULT_REGION: Final = "AT"
 # For entries from before the language could be chosen.
 DEFAULT_LANGUAGE: Final = "de"
 DEFAULT_NOTIFY_TIME: Final = "17:00:00"
 TMDB_API_BASE: Final = "https://api.themoviedb.org/3"
 OWNERSHIP: Final = ("blu_ray", "amazon_digital", "other")
+# What actions return and also accept in place of the short name.
+OWNERSHIP_LABELS: Final = {
+    "blu_ray": "Blu-ray", "amazon_digital": "Amazon Prime Video – digital gekauft", "other": "Sonstiges",
+}
 # Not "media-library": that is a likely address for a dashboard built around the older card.
 PANEL_URL: Final = "film-serien"
 # By TMDB provider name: the name people know, the app on LG webOS, and the link that opens the app on

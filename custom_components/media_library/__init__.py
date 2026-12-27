@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from random import randrange
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
@@ -38,6 +39,8 @@ from .const import (
     DOMAIN,
     PANEL_URL,
 )
+from .reminders import Reminders
+from .restart import async_waiting_version
 from .storage import LibraryStore
 from .tmdb import TmdbClient
 from .vod_tracker import VodTracker
@@ -67,10 +70,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         services=settings.get(CONF_SERVICES) or list(DEFAULT_SERVICES),
         language=language,
     )
+    reminders = Reminders(hass)
+    await reminders.async_load()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "tmdb": tmdb,
         "settings": settings,
         "library_store": library_store,
+        "reminders": reminders,
+        # Certain titles of the last Amazon preview by user, until they are imported or Home Assistant restarts.
+        "amazon_previews": {},
         "vod_tracker": VodTracker(
             hass, url=settings[CONF_VOD_URL], token=settings[CONF_VOD_TOKEN],
             days=settings.get(CONF_VOD_DAYS, DEFAULT_VOD_DAYS),
@@ -115,6 +123,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.async_on_unload(
             async_track_time_change(hass, check, hour=time.hour, minute=time.minute, second=randrange(60))
         )
+
+    @callback
+    def start_reminders(_hass: HomeAssistant) -> None:
+        reminders.start()
+
+    # Overdue reminders need the phones, which are there once everything has started.
+    entry.async_on_unload(async_at_started(hass, start_reminders))
+    entry.async_on_unload(reminders.stop)
+
+    async def check_version(_now: datetime) -> None:
+        await async_waiting_version(hass)
+
+    entry.async_on_unload(async_track_time_interval(hass, check_version, timedelta(minutes=5), cancel_on_shutdown=True))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

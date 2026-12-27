@@ -4,7 +4,7 @@ search:
     person: {selector: {entity: {domain: person}}}
 get_titles:
   fields:
-    list: {required: true, default: watchlist, selector: {select: {translation_key: list, options: [watchlist, watched, tips]}}}
+    list: {required: true, default: watchlist, selector: {select: {translation_key: list, options: [watchlist, watched, owned, tips]}}}
     person: {selector: {entity: {domain: person}}}
 update_title:
   fields:
@@ -12,6 +12,10 @@ update_title:
     tmdb_id: {required: true, example: 438631, selector: {number: {min: 1, mode: box}}}
     watchlist: {selector: {boolean: }}
     watched: {selector: {boolean: }}
+    seasons_add: {example: "[1, 2]", selector: {object: }}
+    seasons_remove: {example: "[2]", selector: {object: }}
+    ownership_add: {selector: {select: {translation_key: ownership, multiple: true, options: [blu_ray, amazon_digital, other]}}}
+    ownership_remove: {selector: {select: {translation_key: ownership, multiple: true, options: [blu_ray, amazon_digital, other]}}}
     tip: {example: "Great pictures, and you liked Blade Runner.", selector: {text: {multiline: true}}}
     tip_from: {example: Jasper, selector: {text: }}
     person: {selector: {entity: {domain: person}}}
@@ -20,4 +24,43 @@ vod_tracker_preview:
     person: {selector: {entity: {domain: person}}}
 vod_tracker_sync:
   fields:
+    person: {selector: {entity: {domain: person}}}
+add_recommendation:
+  fields:
+    media_type: {required: true, selector: {select: {translation_key: media_type, options: [movie, tv]}}}
+    tmdb_id: {required: true, example: 438631, selector: {number: {min: 1, mode: box}}}
+    reason: {required: true, example: "You liked Dune and Blade Runner 2049.", selector: {text: {multiline: true}}}
+    from: {example: Jasper, selector: {text: }}
+    person: {selector: {entity: {domain: person}}}
+remove_recommendation:
+  fields:
+    media_type: {required: true, selector: {select: {translation_key: media_type, options: [movie, tv]}}}
+    tmdb_id: {required: true, example: 438631, selector: {number: {min: 1, mode: box}}}
+    person: {selector: {entity: {domain: person}}}
+add_reminder:
+  fields:
+    media_type: {required: true, selector: {select: {translation_key: media_type, options: [movie, tv]}}}
+    tmdb_id: {required: true, example: 438631, selector: {number: {min: 1, mode: box}}}
+    remind_at: {required: true, example: "2027-01-03T19:00:00+01:00", selector: {datetime: }}
+    note: {example: Watch it together, selector: {text: {multiline: true}}}
+    person: {selector: {entity: {domain: person}}}
+list_reminders:
+  fields:
+    include_completed: {default: false, selector: {boolean: }}
+    person: {selector: {entity: {domain: person}}}
+complete_reminder:
+  fields:
+    reminder_id: {required: true, selector: {text: }}
+    person: {selector: {entity: {domain: person}}}
+remove_reminder:
+  fields:
+    reminder_id: {required: true, selector: {text: }}
+    person: {selector: {entity: {domain: person}}}
+amazon_purchases_preview:
+  fields:
+    file: {required: true, selector: {file: {accept: ".csv"}}}
+    person: {selector: {entity: {domain: person}}}
+amazon_purchases_import:
+  fields:
+    confirm: {required: true, default: false, selector: {boolean: }}
     person: {selector: {entity: {domain: person}}}

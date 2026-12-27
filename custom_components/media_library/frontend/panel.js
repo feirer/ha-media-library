@@ -164,6 +164,28 @@ class MediaLibraryPanel extends MediaLibraryApp {
     if (trailer && !trailer.open) trailer.showModal();
   }
 
+  // --- an update waits for a restart ---
+  async _restart() {
+    this._restarting = true;
+    this.requestUpdate();
+    // The new page is only there after the restart.
+    this.hass.connection.addEventListener('ready', () => location.reload());
+    try {
+      await this.hass.callService('homeassistant', 'restart', {}, undefined, false);
+    } catch (error) {
+      // Losing the connection is what a restart looks like; anything else kept it from happening.
+      if (error?.code === 3) return;
+      this._restarting = false;
+      this.requestUpdate();
+      this.notify(t('Der Neustart ging nicht: {0}', error?.message || ''));
+    }
+  }
+  _update() {
+    const version = this.config.waiting_version;
+    return version && !this.screen ? html`<div class="card tip" role="status"><p>${t('WatchDB {0} ist installiert und läuft nach einem Neustart von Home Assistant.', version)}</p>
+      <button class="button" ?disabled=${this._restarting} @click=${this._restart}>${icon('restart')}${this._restarting ? t('Startet neu …') : t('Jetzt neu starten')}</button></div>` : nothing;
+  }
+
   render() {
     if (!this.hass) return nothing;
     const [view = '', id] = this.path.split('/').filter(Boolean);
@@ -180,7 +202,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
           : html`${tab('', t('Heute Abend'))}${tab('discover', t('Entdecken'))}${tab('library', t('Bibliothek'))}`}</nav>
         ${this.screen ? nothing : html`<a class="round" href="${BASE}/search" aria-label=${t('Suche')} aria-current=${view === 'search' ? 'page' : nothing}>${icon('magnify')}</a>`}
       </header>
-      <main tabindex="-1">${(views[view] || homeView)(this, view, id)}</main>
+      <main tabindex="-1">${this._update()}${(views[view] || homeView)(this, view, id)}</main>
       <footer><a href="https://www.themoviedb.org" target="_blank" rel="noopener"><img src="/media_library/tmdb.svg" alt="TMDB"></a>
         <p>${t('Filmdaten und Bilder von TMDB, Verfügbarkeit von')} <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.
           <span lang="en">This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p></footer>

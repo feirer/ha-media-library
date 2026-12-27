@@ -30,6 +30,8 @@ _TEXTS = {
         "season_where": " Die Serie läuft bei {services}.",
         "season_many": "{count} Serien mit neuer Staffel",
         "season_line": "{title}: Staffel {season}",
+        "reminder_title": "Erinnerung: {title}",
+        "reminder_message": "Du wolltest an diesen Titel erinnert werden.",
     },
     "en": {
         "service_title": "Now on {services}",
@@ -40,11 +42,13 @@ _TEXTS = {
         "season_where": " The series is on {services}.",
         "season_many": "{count} series with a new season",
         "season_line": "{title}: Season {season}",
+        "reminder_title": "Reminder: {title}",
+        "reminder_message": "You wanted to be reminded of this title.",
     },
 }
 
 
-async def _async_texts(hass: HomeAssistant, user_id: str) -> dict[str, str]:
+async def async_texts(hass: HomeAssistant, user_id: str) -> dict[str, str]:
     """Return the texts in the language of the user's profile."""
     profile = (await async_user_store(hass, user_id)).data.get("language") or {}
     language = (profile.get("language") or hass.config.language).split("-")[0]
@@ -109,23 +113,23 @@ async def async_check_titles(hass: HomeAssistant, tmdb: TmdbClient, store: Libra
     await store.async_save_check({"settings": settings, "titles": current, "seasons": seasons})
     if options.get(CONF_NOTIFY, True):
         for user_id, items in streaming.items():
-            if await _is_active(hass, user_id):
+            if await is_active(hass, user_id):
                 for item in items:
                     hass.bus.async_fire(EVENT_AVAILABLE, {"user_id": user_id, **item})
                 await _announce_streaming(hass, user_id, items)
     if options.get(CONF_NOTIFY_SEASONS, True):
         for user_id, items in new_seasons.items():
-            if await _is_active(hass, user_id):
+            if await is_active(hass, user_id):
                 await _announce_seasons(hass, user_id, items)
 
 
-async def _is_active(hass: HomeAssistant, user_id: str) -> bool:
+async def is_active(hass: HomeAssistant, user_id: str) -> bool:
     user = await hass.auth.async_get_user(user_id)
     return bool(user and user.is_active)
 
 
 async def _announce_streaming(hass: HomeAssistant, user_id: str, items: list[dict[str, Any]]) -> None:
-    texts = await _async_texts(hass, user_id)
+    texts = await async_texts(hass, user_id)
     if len(items) == 1:
         values = {"title": items[0]["title"], "services": ", ".join(items[0]["services"])}
         title, message, url = texts["service_title"].format(**values), texts["service_message"].format(**values), items[0]["url"]
@@ -136,7 +140,7 @@ async def _announce_streaming(hass: HomeAssistant, user_id: str, items: list[dic
 
 
 async def _announce_seasons(hass: HomeAssistant, user_id: str, items: list[dict[str, Any]]) -> None:
-    texts = await _async_texts(hass, user_id)
+    texts = await async_texts(hass, user_id)
     if len(items) == 1:
         item = items[0]
         title, url = texts["season_title"].format(title=item["title"]), item["url"]
@@ -151,6 +155,12 @@ async def _announce_seasons(hass: HomeAssistant, user_id: str, items: list[dict[
 
 async def _async_notify(hass: HomeAssistant, user_id: str, title: str, message: str, url: str, tag: str) -> None:
     """Send one message to the user's phones, or show it in Home Assistant if there are none."""
+    if not await async_push(hass, user_id, title, message, url, tag):
+        persistent_notification.async_create(hass, message, title)
+
+
+async def async_push(hass: HomeAssistant, user_id: str, title: str, message: str, url: str, tag: str) -> bool:
+    """Send one message to every phone the user is signed in on and return whether one of them got it."""
     sent = False
     for entry in hass.config_entries.async_loaded_entries("mobile_app"):
         if entry.data.get("user_id") != user_id or not (
@@ -167,5 +177,4 @@ async def _async_notify(hass: HomeAssistant, user_id: str, title: str, message: 
             sent = True
         except HomeAssistantError as err:
             _LOGGER.warning("Could not notify %s: %s", service, err)
-    if not sent:
-        persistent_notification.async_create(hass, message, title)
+    return sent

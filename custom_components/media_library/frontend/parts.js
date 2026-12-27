@@ -2,7 +2,7 @@ import { locale, t } from './i18n.js';
 import { html, nothing } from './lit.js';
 
 const IMAGES = 'https://image.tmdb.org/t/p';
-const ownerships = () => [['blu_ray', 'Blu-ray'], ['amazon_digital', t('Digital bei Amazon')], ['other', t('Sonstiges')]];
+const ownerships = () => [['blu_ray', 'Blu-ray'], ['amazon_digital', t('Amazon Prime Video – digital gekauft')], ['other', t('Sonstiges')]];
 
 export const keyOf = item => `${item.media_type}:${item.id}`;
 export const BASE = '/film-serien';

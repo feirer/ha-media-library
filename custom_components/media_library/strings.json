@@ -104,7 +104,7 @@
       },
       "vod_tracker": {
         "title": "VOD Tracker",
-        "description": "Imports finished movies and seasons from the playback history of your own VOD Tracker server. Nothing happens by itself: run the action \"Preview VOD Tracker\" first, then \"Import from VOD Tracker\".",
+        "description": "Imports finished movies and seasons from the playback history of your own VOD Tracker server. After saving you find everything in WatchDB under \"Library → History\". Nothing is marked as watched until you import it there.",
         "data": {
           "vod_enabled": "Use VOD Tracker",
           "vod_url": "Address",
@@ -145,7 +145,7 @@
       "fields": {
         "list": {
           "name": "List",
-          "description": "Watchlist, watched titles or open tips."
+          "description": "Watchlist, watched titles, owned titles or open tips."
         },
         "person": {
           "name": "Person",
@@ -155,7 +155,7 @@
     },
     "update_title": {
       "name": "Update title",
-      "description": "Puts a title on the watchlist, marks it as watched or leaves a tip that appears on the start page. Search first to get the number.",
+      "description": "Changes what is saved about a title: watchlist, watched, single seasons, ownership or a tip. Everything not given stays as it is, and repeating it changes nothing. Search first to get the number.",
       "fields": {
         "media_type": {
           "name": "Type",
@@ -172,6 +172,22 @@
         "watched": {
           "name": "Watched",
           "description": "Whether the title has been watched."
+        },
+        "seasons_add": {
+          "name": "Add watched seasons",
+          "description": "Numbers of seasons that were watched, such as [1, 2]."
+        },
+        "seasons_remove": {
+          "name": "Remove watched seasons",
+          "description": "Numbers of seasons that were not watched."
+        },
+        "ownership_add": {
+          "name": "Add ownership",
+          "description": "How the title is owned. Other kinds of ownership stay."
+        },
+        "ownership_remove": {
+          "name": "Remove ownership",
+          "description": "Kinds of ownership to take away. All others stay."
         },
         "tip": {
           "name": "Tip",
@@ -206,6 +222,146 @@
           "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
         }
       }
+    },
+    "add_recommendation": {
+      "name": "Recommend a title",
+      "description": "Leaves a tip with a reason on the start page. The title is not put on the watchlist and nobody is notified.",
+      "fields": {
+        "media_type": {
+          "name": "Type",
+          "description": "Movie or series."
+        },
+        "tmdb_id": {
+          "name": "TMDB number",
+          "description": "The number from the search."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "Why the person should watch it, at most 300 characters."
+        },
+        "from": {
+          "name": "From",
+          "description": "Name shown with the recommendation."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "remove_recommendation": {
+      "name": "Remove a recommendation",
+      "description": "Takes the tip of a title away again.",
+      "fields": {
+        "media_type": {
+          "name": "Type",
+          "description": "Movie or series."
+        },
+        "tmdb_id": {
+          "name": "TMDB number",
+          "description": "The number from the search."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "add_reminder": {
+      "name": "Add a reminder",
+      "description": "Reminds a person of a title at a given time, in Home Assistant and on phones signed in to the app.",
+      "fields": {
+        "media_type": {
+          "name": "Type",
+          "description": "Movie or series."
+        },
+        "tmdb_id": {
+          "name": "TMDB number",
+          "description": "The number from the search."
+        },
+        "remind_at": {
+          "name": "Time",
+          "description": "When to remind. Without a time zone the one of Home Assistant counts."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Text of the reminder, at most 300 characters."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "list_reminders": {
+      "name": "List reminders",
+      "description": "Returns the reminders of a person with their ids, the next one first.",
+      "fields": {
+        "include_completed": {
+          "name": "Include completed",
+          "description": "Also return completed reminders."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "complete_reminder": {
+      "name": "Complete a reminder",
+      "description": "Marks a reminder as done and takes its notification away.",
+      "fields": {
+        "reminder_id": {
+          "name": "Reminder",
+          "description": "The id from the list of reminders."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "remove_reminder": {
+      "name": "Remove a reminder",
+      "description": "Deletes a reminder and its notification.",
+      "fields": {
+        "reminder_id": {
+          "name": "Reminder",
+          "description": "The id from the list of reminders."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "amazon_purchases_preview": {
+      "name": "Preview Amazon purchases",
+      "description": "Reads \"Purchases and Rentals.csv\" from the data Amazon sends on request and shows which bought titles would be marked as owned. Changes nothing; the file is deleted right away.",
+      "fields": {
+        "file": {
+          "name": "File",
+          "description": "The CSV file."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
+    },
+    "amazon_purchases_import": {
+      "name": "Import Amazon purchases",
+      "description": "Marks the certain titles of the last preview as owned. Unclear ones are never imported.",
+      "fields": {
+        "confirm": {
+          "name": "Confirm",
+          "description": "Has to be on, so nothing is imported by accident."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
+        }
+      }
     }
   },
   "selector": {
@@ -213,6 +369,7 @@
       "options": {
         "watchlist": "Watchlist",
         "watched": "Watched",
+        "owned": "Owned",
         "tips": "Tips"
       }
     },
@@ -220,6 +377,26 @@
       "options": {
         "movie": "Movie",
         "tv": "Series"
+      }
+    },
+    "ownership": {
+      "options": {
+        "blu_ray": "Blu-ray",
+        "amazon_digital": "Amazon Prime Video – bought digitally",
+        "other": "Other"
+      }
+    }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "WatchDB {version}: restart required",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant",
+            "description": "WatchDB {version} is installed, but the old version keeps running until a restart. Restart now?"
+          }
+        }
       }
     }
   }

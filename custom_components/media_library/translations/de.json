@@ -104,7 +104,7 @@
       },
       "vod_tracker": {
         "title": "VOD Tracker",
-        "description": "Übernimmt fertig geschaute Filme und Staffeln aus dem Wiedergabeverlauf deines eigenen VOD Trackers. Von selbst passiert nichts: erst die Aktion „VOD Tracker: Vorschau“ ausführen, dann „VOD Tracker: synchronisieren“.",
+        "description": "Übernimmt fertig geschaute Filme und Staffeln aus dem Wiedergabeverlauf deines eigenen VOD Trackers. Nach dem Speichern findest du alles in WatchDB unter „Bibliothek → Verlauf“. Als gesehen markiert wird erst etwas, wenn du es dort übernimmst.",
         "data": {
           "vod_enabled": "VOD Tracker verwenden",
           "vod_url": "Adresse",
@@ -145,7 +145,7 @@
       "fields": {
         "list": {
           "name": "Liste",
-          "description": "Merkliste, gesehene Titel oder offene Tipps."
+          "description": "Merkliste, gesehene Titel, Titel im Besitz oder offene Tipps."
         },
         "person": {
           "name": "Person",
@@ -155,7 +155,7 @@
     },
     "update_title": {
       "name": "Titel ändern",
-      "description": "Setzt einen Titel auf die Merkliste, markiert ihn als gesehen oder hinterlässt einen Tipp, der auf der Startseite erscheint. Die Nummer liefert die Suche.",
+      "description": "Ändert, was zu einem Titel gespeichert ist: Merkliste, gesehen, einzelne Staffeln, Besitz oder ein Tipp. Alles nicht Angegebene bleibt, und eine Wiederholung ändert nichts. Die Nummer liefert die Suche.",
       "fields": {
         "media_type": {
           "name": "Art",
@@ -172,6 +172,22 @@
         "watched": {
           "name": "Gesehen",
           "description": "Ob der Titel gesehen wurde."
+        },
+        "seasons_add": {
+          "name": "Gesehene Staffeln hinzufügen",
+          "description": "Nummern der gesehenen Staffeln, zum Beispiel [1, 2]."
+        },
+        "seasons_remove": {
+          "name": "Gesehene Staffeln entfernen",
+          "description": "Nummern der Staffeln, die nicht gesehen wurden."
+        },
+        "ownership_add": {
+          "name": "Besitz hinzufügen",
+          "description": "Wie man den Titel besitzt. Andere Besitzarten bleiben."
+        },
+        "ownership_remove": {
+          "name": "Besitz entfernen",
+          "description": "Besitzarten, die wegfallen. Alle anderen bleiben."
         },
         "tip": {
           "name": "Tipp",
@@ -206,6 +222,146 @@
           "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
         }
       }
+    },
+    "add_recommendation": {
+      "name": "Titel empfehlen",
+      "description": "Hinterlässt einen Tipp mit Begründung auf der Startseite. Der Titel kommt nicht auf die Merkliste, und niemand wird benachrichtigt.",
+      "fields": {
+        "media_type": {
+          "name": "Art",
+          "description": "Film oder Serie."
+        },
+        "tmdb_id": {
+          "name": "TMDB-Nummer",
+          "description": "Die Nummer aus der Suche."
+        },
+        "reason": {
+          "name": "Begründung",
+          "description": "Warum die Person ihn sehen sollte, höchstens 300 Zeichen."
+        },
+        "from": {
+          "name": "Von",
+          "description": "Name, der bei der Empfehlung steht."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "remove_recommendation": {
+      "name": "Empfehlung entfernen",
+      "description": "Nimmt den Tipp zu einem Titel wieder weg.",
+      "fields": {
+        "media_type": {
+          "name": "Art",
+          "description": "Film oder Serie."
+        },
+        "tmdb_id": {
+          "name": "TMDB-Nummer",
+          "description": "Die Nummer aus der Suche."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "add_reminder": {
+      "name": "Erinnerung anlegen",
+      "description": "Erinnert eine Person zu einer bestimmten Zeit an einen Titel, in Home Assistant und auf Handys, die in der App angemeldet sind.",
+      "fields": {
+        "media_type": {
+          "name": "Art",
+          "description": "Film oder Serie."
+        },
+        "tmdb_id": {
+          "name": "TMDB-Nummer",
+          "description": "Die Nummer aus der Suche."
+        },
+        "remind_at": {
+          "name": "Zeitpunkt",
+          "description": "Wann erinnert wird. Ohne Zeitzone gilt die von Home Assistant."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Text der Erinnerung, höchstens 300 Zeichen."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "list_reminders": {
+      "name": "Erinnerungen auflisten",
+      "description": "Liefert die Erinnerungen einer Person mit ihren Kennungen, die nächste zuerst.",
+      "fields": {
+        "include_completed": {
+          "name": "Erledigte mitliefern",
+          "description": "Auch erledigte Erinnerungen liefern."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "complete_reminder": {
+      "name": "Erinnerung erledigen",
+      "description": "Hakt eine Erinnerung ab und entfernt ihre Benachrichtigung.",
+      "fields": {
+        "reminder_id": {
+          "name": "Erinnerung",
+          "description": "Die Kennung aus der Liste der Erinnerungen."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "remove_reminder": {
+      "name": "Erinnerung löschen",
+      "description": "Löscht eine Erinnerung und ihre Benachrichtigung.",
+      "fields": {
+        "reminder_id": {
+          "name": "Erinnerung",
+          "description": "Die Kennung aus der Liste der Erinnerungen."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "amazon_purchases_preview": {
+      "name": "Amazon-Käufe: Vorschau",
+      "description": "Liest „Purchases and Rentals.csv“ aus den Daten, die Amazon auf Anfrage schickt, und zeigt, welche gekauften Titel als Besitz eingetragen würden. Ändert nichts; die Datei wird sofort gelöscht.",
+      "fields": {
+        "file": {
+          "name": "Datei",
+          "description": "Die CSV-Datei."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
+    },
+    "amazon_purchases_import": {
+      "name": "Amazon-Käufe: übernehmen",
+      "description": "Trägt die eindeutigen Titel der letzten Vorschau als Besitz ein. Unklare werden nie übernommen.",
+      "fields": {
+        "confirm": {
+          "name": "Bestätigen",
+          "description": "Muss an sein, damit nichts aus Versehen übernommen wird."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
+        }
+      }
     }
   },
   "selector": {
@@ -213,6 +369,7 @@
       "options": {
         "watchlist": "Merkliste",
         "watched": "Gesehen",
+        "owned": "Besitz",
         "tips": "Tipps"
       }
     },
@@ -220,6 +377,26 @@
       "options": {
         "movie": "Film",
         "tv": "Serie"
+      }
+    },
+    "ownership": {
+      "options": {
+        "blu_ray": "Blu-ray",
+        "amazon_digital": "Amazon Prime Video – digital gekauft",
+        "other": "Sonstiges"
+      }
+    }
+  },
+  "issues": {
+    "restart_required": {
+      "title": "WatchDB {version}: Neustart erforderlich",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Home Assistant neu starten",
+            "description": "WatchDB {version} ist installiert, aber bis zum Neustart läuft noch die alte Version. Jetzt neu starten?"
+          }
+        }
       }
     }
   }

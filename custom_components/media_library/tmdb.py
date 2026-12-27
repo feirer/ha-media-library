@@ -11,6 +11,7 @@ from typing import Any
 from aiohttp import ClientError, ClientResponseError, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_LANGUAGE, TMDB_API_BASE
 
@@ -44,6 +45,8 @@ class TmdbClient:
         except ClientResponseError as err:
             if err.status == 401:
                 raise TmdbAuthError("TMDB rejected the API key") from err
+            if err.status == 404:
+                raise TmdbNotFoundError("TMDB does not know this title (404)") from err
             raise TmdbError(f"TMDB request failed ({err.status})") from err
         except (ClientError, TimeoutError) as err:
             raise TmdbError("TMDB is not reachable") from err
@@ -88,6 +91,15 @@ class TmdbClient:
         """Search movies and TV series together; excludes people/results without media."""
         data = await self._get("/search/multi", query=query, page=page, include_adult="false")
         return [item for item in data.get("results", []) if item.get("media_type") in {"movie", "tv"}]
+
+    async def async_search_type(self, media_type: str, query: str, *, pages: int) -> list[dict[str, Any]]:
+        """Search only movies or only series, over several pages."""
+        path, params = f"/search/{media_type}", {"query": query, "include_adult": "false"}
+        first = await self._get_cached(path, page=1, **params)
+        more = await asyncio.gather(*(
+            self._get_cached(path, page=page, **params) for page in range(2, min(first.get("total_pages", 1), pages) + 1)
+        ))
+        return [item for data in (first, *more) for item in data.get("results", [])]
 
     async def async_details(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
         """Return detail, cast, trailers, related titles and regional provider data in one request."""
@@ -201,6 +213,16 @@ class TmdbClient:
         }
 
 
+def aired_seasons(title: dict[str, Any]) -> dict[int, int]:
+    """Return the seasons that are out with their number of episodes; specials do not count."""
+    today = dt_util.now().date().isoformat()
+    return {
+        season["season_number"]: season.get("episode_count") or 0
+        for season in title.get("seasons", [])
+        if season["season_number"] > 0 and season.get("air_date") and season["air_date"] <= today
+    }
+
+
 def _belongs_to(name: str, service: str) -> bool:
     """Match a service and its plans with ads, such as "Netflix Standard with Ads", but not "WOW Presents Plus" for "WOW"."""
     return name == service or (name.startswith(f"{service} ") and name.endswith(" with Ads"))
@@ -208,6 +230,10 @@ def _belongs_to(name: str, service: str) -> bool:
 
 class TmdbError(RuntimeError):
     """A TMDB request could not be completed."""
+
+
+class TmdbNotFoundError(TmdbError):
+    """TMDB has no title with this number."""
 
 
 class TmdbAuthError(TmdbError):

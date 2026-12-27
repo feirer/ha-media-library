@@ -25,9 +25,11 @@ function collection(app, item) {
 }
 
 function tip(app, item) {
-  const { tip: given } = app.flagsOf(item);
+  const { tip: given, watchlist } = app.flagsOf(item);
   return given ? html`<section><h2>${given.from ? t('Tipp von {0}', given.from) : t('Tipp für dich')}</h2>
-    <div class="card tip"><p>${given.text}</p><button class="button" @click=${() => app.setFlags(item, { tip: null })}>${t('Kein Interesse')}</button></div></section>` : nothing;
+    <div class="card tip"><p>${given.text}${given.at ? html`<br><span class="sub">${longDate(given.at)}</span>` : nothing}</p>
+      ${watchlist ? nothing : html`<button class="button" @click=${() => app.setFlags(item, { watchlist: true })}>${icon('bookmark-outline')}${t('Merken')}</button>`}
+      <button class="button" @click=${() => app.setFlags(item, { tip: null })}>${t('Kein Interesse')}</button></div></section>` : nothing;
 }
 
 const titleDetails = item => [
