@@ -38,6 +38,7 @@
           "services": "Streaming-Dienste",
           "tvs": "Fernseher und TV-Modus",
           "notifications": "Benachrichtigungen",
+          "prices": "Preise",
           "vod_tracker": "VOD Tracker"
         }
       },
@@ -98,8 +99,19 @@
           "notify_time": "Uhrzeit der täglichen Prüfung"
         },
         "data_description": {
-          "notify": "Meldet auf deinem Handy, wenn ein Titel von deiner Merkliste neu bei einem deiner Dienste läuft.",
-          "notify_seasons": "Meldet, wenn eine Serie, die du ganz oder teilweise gesehen hast, eine neue Staffel bekommt."
+          "notify": "Meldet auf deinem Handy, wenn ein gemerkter Titel oder eine Staffel, die du weder gesehen hast noch besitzt, neu bei einem deiner Dienste läuft. Die Glocke bei einem Titel macht dasselbe, ohne ihn zu merken.",
+          "notify_seasons": "Meldet, wenn eine Serie, die du ganz oder teilweise gesehen hast oder bei der die Glocke an ist, eine neue Staffel bekommt."
+        }
+      },
+      "prices": {
+        "title": "Preise",
+        "description": "Zeigt bei Titeln, die keiner deiner Dienste hat, wo Leihen und Kaufen am wenigsten kostet. Dafür brauchst du einen eigenen kostenlosen Schlüssel: Melde dich auf developers.movieofthenight.com an und kopiere ihn dort. Kostenlos sind 1.000 Abfragen im Monat; WatchDB fragt je geöffnetem Titel einmal pro Woche.",
+        "data": {
+          "prices_enabled": "Preise anzeigen",
+          "prices_key": "Schlüssel"
+        },
+        "data_description": {
+          "prices_key": "Ein gespeicherter Schlüssel wird nicht angezeigt; leer lassen, um ihn zu behalten."
         }
       },
       "vod_tracker": {
@@ -121,7 +133,11 @@
       "https_required": "Gib eine Adresse ein, die mit https:// beginnt.",
       "token_required": "Gib den Token ein.",
       "vod_invalid_auth": "VOD Tracker akzeptiert diesen Token nicht.",
-      "vod_cannot_connect": "VOD Tracker ist nicht erreichbar oder antwortet unerwartet. Prüfe die Adresse."
+      "vod_cannot_connect": "VOD Tracker ist nicht erreichbar oder antwortet unerwartet. Prüfe die Adresse.",
+      "key_required": "Gib den Schlüssel ein.",
+      "prices_invalid_auth": "Dieser Schlüssel wird nicht akzeptiert.",
+      "prices_country": "Für dein Land gibt es keine Preise.",
+      "prices_cannot_connect": "Die Preise sind nicht erreichbar, oder die Abfragen für diesen Monat sind verbraucht."
     }
   },
   "services": {
@@ -173,6 +189,10 @@
           "name": "Gesehen",
           "description": "Ob der Titel gesehen wurde."
         },
+        "notify": {
+          "name": "Benachrichtigen",
+          "description": "Meldet der Person, wenn der Titel oder eine seiner Staffeln bei ihren Diensten startet, und neue Staffeln. Titel auf der Merkliste werden ohnehin gemeldet."
+        },
         "seasons_add": {
           "name": "Gesehene Staffeln hinzufügen",
           "description": "Nummern der gesehenen Staffeln, zum Beispiel [1, 2]."
@@ -188,6 +208,10 @@
         "ownership_remove": {
           "name": "Besitz entfernen",
           "description": "Besitzarten, die wegfallen. Alle anderen bleiben."
+        },
+        "ownership_seasons": {
+          "name": "Nur diese Staffeln",
+          "description": "Begrenzt das Hinzufügen oder Entfernen von Besitz auf diese Staffeln, zum Beispiel [1]. Ohne Angabe ist die ganze Serie gemeint."
         },
         "tip": {
           "name": "Tipp",
@@ -328,34 +352,6 @@
         "reminder_id": {
           "name": "Erinnerung",
           "description": "Die Kennung aus der Liste der Erinnerungen."
-        },
-        "person": {
-          "name": "Person",
-          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
-        }
-      }
-    },
-    "amazon_purchases_preview": {
-      "name": "Amazon-Käufe: Vorschau",
-      "description": "Liest „Purchases and Rentals.csv“ aus den Daten, die Amazon auf Anfrage schickt, und zeigt, welche gekauften Titel als Besitz eingetragen würden. Ändert nichts; die Datei wird sofort gelöscht.",
-      "fields": {
-        "file": {
-          "name": "Datei",
-          "description": "Die CSV-Datei."
-        },
-        "person": {
-          "name": "Person",
-          "description": "Wessen Bibliothek gemeint ist. Leer lassen für den Benutzer, der die Aktion ausführt. Für eine andere Person sind Administratorrechte nötig."
-        }
-      }
-    },
-    "amazon_purchases_import": {
-      "name": "Amazon-Käufe: übernehmen",
-      "description": "Trägt die eindeutigen Titel der letzten Vorschau als Besitz ein. Unklare werden nie übernommen.",
-      "fields": {
-        "confirm": {
-          "name": "Bestätigen",
-          "description": "Muss an sein, damit nichts aus Versehen übernommen wird."
         },
         "person": {
           "name": "Person",

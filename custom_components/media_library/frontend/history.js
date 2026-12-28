@@ -1,6 +1,7 @@
 import { locale, t } from './i18n.js';
 import { html, nothing } from './lit.js';
-import { bar, duration, grid, icon, keyOf, message, poster, posterBody, posterRow, sceneRow, waiting, year } from './parts.js';
+import { cover, coverBody, coverRow, grid } from './cover.js';
+import { bar, duration, icon, keyOf, message, waiting, year } from './parts.js';
 
 const PROVIDERS = { netflix: 'Netflix', prime: 'Prime Video' };
 const label = provider => PROVIDERS[provider] || provider;
@@ -38,17 +39,25 @@ export function historyRows(app) {
   const { started, played } = recent(value);
   const open = started.filter(item => !app.flagsOf(item).watched);
   return {
-    started: open.length ? sceneRow(t('Angefangen'), open, episodeOf) : null,
-    played: played.length ? posterRow(app, t('Zuletzt gesehen'), played, item => [episodeOf(item), day(item.ended_at)].filter(Boolean).join(' · ')) : null,
+    started: open.length ? coverRow(app, t('Angefangen'), open, { list: 'started', view: 'wide', note: item => startedOf(app, item)?.text }) : null,
+    played: played.length ? coverRow(app, t('Zuletzt gesehen'), played, { list: 'history', note: item => [episodeOf(item), day(item.ended_at)].filter(Boolean).join(' · ') }) : null,
   };
+}
+
+/** Where the user stopped in a title that is not finished, with a short text for it. */
+export function startedOf(app, item) {
+  const value = app.config.history && app.store.history?.value;
+  const last = value && !app.flagsOf(item).watched && recent(value).started.find(started => keyOf(started) === keyOf(item));
+  if (!last) return null;
+  const left = item.media_type === 'movie' && item.runtime ? t('noch {0}', duration(Math.round(item.runtime * (1 - last.progress / 100)))) : '';
+  return { ...last, left, text: episodeOf(last) || left || `${Math.round(last.progress)} %` };
 }
 
 /** How far the user got with a title, for its own page. */
 export function progressOf(app, item) {
-  const value = app.config.history && app.store.history?.value;
-  const last = value && !app.flagsOf(item).watched && recent(value).started.find(started => keyOf(started) === keyOf(item));
+  const last = startedOf(app, item);
   if (!last) return nothing;
-  const left = item.media_type === 'movie' && item.runtime ? t('noch {0}', duration(Math.round(item.runtime * (1 - last.progress / 100)))) : '';
+  const { left } = last;
   return html`<div class="progress">${bar(last.progress)}<p class="facts">${[episodeOf(last) || t('Angefangen'), `${Math.round(last.progress)} %`, left,
     label(last.provider), last.ended_at && day(last.ended_at)].filter(Boolean).join(' · ')}</p></div>`;
 }
@@ -114,7 +123,7 @@ function choice(app, group) {
   if (!found) return waiting();
   if (!found.length) return message(t('Keine Treffer.'));
   return html`<p class="sub">${t('Welcher Titel ist gemeint?')}</p><div class="grid">${found.map(item => html`<button class="poster pick" ?disabled=${busy}
-    @click=${() => link(app, group, item.id)}>${posterBody(app, item, year(item))}</button>`)}</div>`;
+    @click=${() => link(app, group, item.id)}>${coverBody(app, item, { list: 'history', note: year(item) })}</button>`)}</div>`;
 }
 
 export function historyView(app) {
@@ -136,17 +145,16 @@ export function historyView(app) {
       ${value.profiles.netflix > 1 || value.profiles.prime > 1 ? html`<p class="sub note">${t('Der Verlauf enthält mehrere Profile. Prüfe, ob alles von dir ist.')}</p>` : nothing}
       <p class="sub note">${t('Tippe auf ein Poster, um den Titel abzuwählen. Abgewählte Titel werden beim Übernehmen ausgeblendet.')}</p>
       <div class="grid">${value.changes.map(item => html`<button class="poster pick" aria-pressed=${off.has(keyOf(item)) ? 'false' : 'true'} ?disabled=${busy}
-        @click=${() => toggle(app, item)}>${posterBody(app, item, seasons(item))}<span class="tick">${icon(off.has(keyOf(item)) ? 'circle-outline' : 'check-circle')}</span></button>`)}</div>
+        @click=${() => toggle(app, item)}>${coverBody(app, item, { list: 'history', note: seasons(item) })}<span class="tick">${icon(off.has(keyOf(item)) ? 'circle-outline' : 'check-circle')}</span></button>`)}</div>
       <div class="actions"><button class="button main" ?disabled=${busy} @click=${() => take(app, value.changes, off)}>${icon(count ? 'eye-check' : 'eye-off')}${count ? t('{0} von {1} als gesehen übernehmen', count, value.changes.length) : t('Nichts davon übernehmen')}</button></div></section>` : nothing}
     ${open.length ? html`<section><h2>${t('Nicht zugeordnet')}</h2><div class="card">${open.map(group => html`
       ${line(group.name, [label(group.provider), group.media_type === 'tv' ? group.count === 1 ? t('{0} Folge', 1) : t('{0} Folgen', group.count) : t('Film')].join(' · '),
         html`<button class="button" aria-expanded=${app.history.open === group.key ? 'true' : 'false'} @click=${() => assign(app, group)}>${t('Zuordnen')}</button>`)}
       ${choice(app, group)}`)}</div></section>` : nothing}
-    ${played.length ? html`<section><h2>${t('Zuletzt gesehen')}</h2><div class="grid">${played.map(item => html`<div class="hideable">${poster(app, item, episode(item))}
-      <button class="round" aria-label=${t('{0} ausblenden', item.title)} title=${t('Ausblenden')} ?disabled=${busy} @click=${() => hide(item)}>${icon('eye-off')}</button></div>`)}</div></section>` : value.played.length || value.skipped.length ? nothing : message(t('Noch kein Verlauf.'))}
+    ${played.length ? html`<section><h2>${t('Zuletzt gesehen')}</h2><div class="grid">${played.map(item => cover(app, item, { list: 'history', note: episode(item), extra: ['eye-off', t('Ausblenden'), () => hide(item)] }))}</div></section>` : value.played.length || value.skipped.length ? nothing : message(t('Noch kein Verlauf.'))}
     ${value.skipped.length ? html`<section><h2>${t('Ausgeblendet')}</h2><div class="card">${value.skipped.map(item => line(item.title, seasons(item),
       html`<button class="button" ?disabled=${busy} @click=${() => take(app, [item], new Set())}>${Object.keys(item.set).length ? t('Doch übernehmen') : t('Wieder anzeigen')}</button>`))}</div></section>` : nothing}
-    ${value.conflicts.length ? html`<section><h2>${t('Von dir entfernt, bleibt so')}</h2>${grid(app, value.conflicts, where)}</section>` : nothing}
+    ${value.conflicts.length ? html`<section><h2>${t('Von dir entfernt, bleibt so')}</h2>${grid(app, value.conflicts, { list: 'history', note: where })}</section>` : nothing}
     ${started.length ? html`<section><h2>${t('Angefangen')}</h2><div class="card">${started.map(item => line(item.show_title || item.title,
       html`${[label(item.provider), episodeOf(item)].filter(Boolean).join(' · ')}${bar(item.progress)}`,
       item.id ? html`<button class="button" aria-label=${t('{0} ausblenden', item.show_title || item.title)} ?disabled=${busy} @click=${() => hide(item)}>${t('Ausblenden')}</button>` : nothing))}</div></section>` : nothing}

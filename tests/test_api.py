@@ -205,6 +205,7 @@ async def test_series_details_for_the_title_page(hass, hass_client, aioclient_mo
     assert item["trailer"] == "german"
     assert item["makers"] == ["Erfinderin"]
     assert item["services"] == ["Netflix"]
+    assert item["season_count"] == 1
     assert [(i["id"], i["media_type"]) for i in item["related"]] == [(2, "tv")]
 
 
@@ -419,3 +420,21 @@ async def test_page_starts_next_to_a_dashboard_named_media_library(hass):
     frontend.async_register_built_in_panel(hass, "lovelace", frontend_url_path="media-library")
     await _setup(hass)
     assert {"media-library", "film-serien"} <= set(hass.data["frontend_panels"])
+
+
+async def test_a_change_can_be_taken_back(hass, hass_client):
+    await _setup(hass)
+    client = await hass_client()
+
+    async def save(**changes):
+        response = await client.post("/api/media_library/item/movie/1", json=changes)
+        return await response.json() if response.status == 200 else response.status
+
+    old = "2020-01-01T10:00:00+00:00"
+    tip = {"text": "Schau das", "from": None, "at": old}
+    assert (await save(watchlist=True))["watchlist_at"] > old
+    await save(watchlist=False)
+    saved = await save(watchlist=True, watchlist_at=old, tip=tip)
+    assert (saved["watchlist"], saved["watchlist_at"], saved["tip"]) == (True, old, tip)
+    assert await save(watchlist_at="gestern") == 400
+    assert await save(tip={"text": "x"}) == 400

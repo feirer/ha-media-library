@@ -118,7 +118,7 @@ Technik: Lit als mitgelieferte Datei, ohne Build-Schritt. Farben, Radien und Abs
 11. **Logo:** Popcornbecher, selbst gezeichnet. `logo.svg` für große, `icon.svg` und `dark_icon.svg` für kleine Größen im hellen und dunklen Design, einfarbig in der Seitenleiste.
 12. **VOD Tracker, optional:** eigener Verlauf als Quelle für „gesehen“, mit Vorschau. Beschrieben in [VOD-TRACKER.md](VOD-TRACKER.md).
 13. **Aktionen für Jasper:** Besitz und Staffeln einzeln ändern, Empfehlungen, Erinnerungen. Normale HA-Aktionen mit der Anmeldung von Home Assistant, keine eigene Schnittstelle. Beispiele stehen in der [README](../README.md#actions-for-assistants).
-14. **Amazon-Käufe:** manueller Einmalimport aus „Purchases and Rentals.csv“ mit Vorschau und Bestätigung, kein automatischer Abruf. Die Datei kommt über den Upload von Home Assistant und wird sofort gelöscht, es werden keine Dateipfade gelesen. Bestellnummern werden weder gespeichert noch ausgegeben. Unklare Titel stehen nur in der Vorschau.
+14. **Staffeln:** Besitz lässt sich je Staffel eintragen, und jede Staffel zeigt, wo sie läuft oder wo man sie leihen oder kaufen kann. TMDB nennt nur Anbieter; den günstigsten Preis liefert auf Wunsch die Streaming Availability API mit eigenem Schlüssel.
 
 Erinnerungen liegen getrennt von der Bibliothek in `.storage/media_library.reminders`. Das Format der Bibliothek ist unverändert.
 

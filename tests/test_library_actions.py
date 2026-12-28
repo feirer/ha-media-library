@@ -1,4 +1,4 @@
-"""Tests for ownership, seasons, recommendations, reminders and the Amazon import."""
+"""Tests for ownership, seasons, recommendations and reminders."""
 
 import json
 from datetime import timedelta
@@ -25,7 +25,6 @@ SEASONS = [{"season_number": n, "episode_count": 1, "air_date": d} for n, d in (
 async def run(hass, hass_admin_user, aioclient_mock):
     """Set up WatchDB with one movie and one series and return a function that runs its actions."""
     aioclient_mock.get(f"{API}/movie/1", json={"id": 1, "title": "Dune", "release_date": "2021-09-15"})
-    aioclient_mock.get(f"{API}/movie/6", json={"id": 6, "title": "Saga: Salt and Sand"})
     aioclient_mock.get(f"{API}/movie/404", status=404)
     aioclient_mock.get(f"{API}/tv/2", json={"id": 2, "name": "Show", "seasons": SEASONS})
     entry = await _setup(hass)
@@ -56,6 +55,46 @@ async def test_ownership_is_added_and_removed_one_by_one(run):
         await run("update_title", **MOVIE, ownership_add=["VHS"])
     with pytest.raises(ServiceValidationError, match="add and remove"):
         await run("update_title", **MOVIE, ownership_add=["other"], ownership_remove=["other"])
+
+
+async def test_single_seasons_can_be_owned(run):
+    async def own(**data):
+        title = await run("update_title", **TV, **data)
+        return title["ownership"], title["ownership_seasons"], title["changed"]
+
+    assert await own(ownership_add=[AMAZON], ownership_seasons=[1]) == ([AMAZON], {AMAZON: [1]}, ["ownership", "ownership_seasons"])
+    assert await own(ownership_add=[AMAZON], ownership_seasons=1) == ([AMAZON], {AMAZON: [1]}, [])
+    assert (await own(ownership_add=["blu_ray"], ownership_seasons=[2]))[1] == {AMAZON: [1], "Blu-ray": [2]}
+    assert (await own(ownership_remove=["blu_ray"], ownership_seasons=[2]))[:2] == ([AMAZON], {AMAZON: [1]})
+    # The whole series, then without the second season.
+    assert await own(ownership_add=[AMAZON]) == ([AMAZON], {}, ["ownership_seasons"])
+    assert (await own(ownership_add=[AMAZON], ownership_seasons=[1]))[2] == []
+    assert (await own(ownership_remove=[AMAZON], ownership_seasons=[2]))[1] == {AMAZON: [1]}
+    assert (await own(ownership_remove=[AMAZON]))[:2] == ([], {})
+    for wrong, message in (({**TV, "ownership_add": ["other"], "ownership_seasons": [3]}, "released"), ({**TV, "ownership_seasons": [1]}, "needs"), ({**MOVIE, "ownership_add": ["other"], "ownership_seasons": [1]}, "Only series")):
+        with pytest.raises(ServiceValidationError, match=message):
+            await run("update_title", **wrong)
+
+
+async def test_each_season_says_where_it_is(hass, hass_client, aioclient_mock):
+    def offer(**kinds):
+        return {"results": {"AT": {kind: [{"provider_name": name} for name in names] for kind, names in kinds.items()}}}
+
+    aioclient_mock.get(f"{API}/tv/2", json={
+        "id": 2, "name": "Show", "seasons": SEASONS,
+        "season/1/watch/providers": offer(flatrate=["Netflix Standard with Ads", "Sky", "Sky Amazon Channel"], buy=["Shop"]),
+        "season/2/watch/providers": offer(rent=["Shop"], buy=["Shop", "Store"]),
+    })
+    await _setup(hass)
+    client = await hass_client()
+    assert await (await client.get("/api/media_library/seasons/2")).json() == {
+        "1": {"services": ["Netflix"], "stream": ["Sky"], "rent": [], "buy": ["Shop"]},
+        "2": {"services": [], "stream": [], "rent": ["Shop"], "buy": ["Shop", "Store"]},
+    }
+    saved = await (await client.post("/api/media_library/item/tv/2", json={"ownership": ["blu_ray"], "ownership_seasons": {"blu_ray": [2, 1, 2]}})).json()
+    assert saved["ownership_seasons"] == {"blu_ray": [1, 2]}
+    saved = await (await client.post("/api/media_library/item/tv/2", json={"ownership": []})).json()
+    assert saved["ownership_seasons"] == {}
 
 
 async def test_seasons_follow_the_rules_of_the_page(run):
@@ -126,62 +165,3 @@ async def test_a_reminder_missed_while_off_follows_after_the_start(hass, hass_st
     assert all(reminder["fired_at"] for reminder in saved)
 
 
-CSV = '''\ufeffGrant Time,Offer Type,Order ID,Removal Reason,Title
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-1,Not Available,"""Dune [dt./OV]"""
-2022-01-02T10:00:00.000Z,PURCHASE,SECRET-2,Not Available,"""Dune (Extended Edition)"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-3,Not Available,"""Show - Staffel 1"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-3,Not Available,"""Show - Staffel 1 [dt./OV] | Pilot, the ""first"" one"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-4,Not Available,"""Show Staffel 2 | Other"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-5,Not Available,"""Twins"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-6,Not Available,"""Almost"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-7,Not Available,"""Nothing"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-7,Not Available,"""Saga - Salt & Sand"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-8,REFUND,"""Refunded"""
-2022-01-01T10:00:00.000Z,PURCHASE,SECRET-9,DELETED,"""Deleted"""
-2022-01-01T10:00:00.000Z,RENTAL,SECRET-10,EXPIRED,"""Rented"""
-2022-01-01T10:00:00.000Z,RENTAL,SECRET-11,Not Available,"""Rented"""
-'''
-
-
-async def test_amazon_purchases(hass, hass_client, hass_storage, aioclient_mock, run):
-    results = {
-        # The second Dune came out after the purchase.
-        "Dune": [{"id": 1, "title": "Dune", "release_date": "2021-09-15"}, {"id": 9, "title": "DUNE!", "release_date": "2030-01-01"}],
-        "Twins": [{"id": 3, "title": "Twins", "release_date": "1988-01-01"}, {"id": 4, "title": "Zwillinge", "original_title": "Twins", "release_date": "1999-01-01"}],
-        "Almost": [{"id": 5, "title": "Almost Famous", "release_date": "2000-01-01"}], "Nothing": [],
-        "Saga - Salt & Sand": [], "Salt & Sand": [{"id": 6, "title": "Saga: Salt and Sand"}, {"id": 7, "title": "Salt & Sand"}],
-    }
-    for name, found in results.items():
-        aioclient_mock.get(f"{API}/search/movie", params={
-            "api_key": "test", "language": "de-DE", "page": "1", "query": name, "include_adult": "false",
-        }, json={"results": found})
-    aioclient_mock.get(f"{API}/search/tv", json={"results": [{"id": 2, "name": "Show", "first_air_date": "2011-01-01"}]})
-    client = await hass_client()
-
-    async def upload(text):
-        return (await (await client.post("/api/file_upload", data={"file": text.encode()})).json())["file_id"]
-
-    with pytest.raises(ServiceValidationError, match="preview first"):
-        await run("amazon_purchases_import", confirm=True)
-    file = await upload(CSV)
-    report = await run("amazon_purchases_preview", file=file)
-    assert {field: report[field] for field in list(report)[:6]} == {
-        "importable": 3, "already_owned": 0, "skipped_rentals": 2, "skipped_refunded_or_deleted": 2, "ambiguous": 2, "unmatched": 1,
-    }
-    assert [(t["title"], t.get("seasons")) for t in report["examples"]] == [("Dune", None), ("Show", [1, 2]), ("Saga: Salt and Sand", None)]
-    assert [[c["tmdb_id"] for c in t["candidates"]] for t in report["titles"]["ambiguous"]] == [[3, 4], [5]]
-    with pytest.raises(ServiceValidationError, match="upload the file again"):
-        await run("amazon_purchases_preview", file=file)
-    with pytest.raises(ServiceValidationError, match="confirm"):
-        await run("amazon_purchases_import", confirm=False)
-    assert (await run("get_titles", list="owned"))["titles"] == []
-
-    await run("update_title", **MOVIE, ownership_add=["blu_ray"], watched=True)
-    assert await run("amazon_purchases_import", confirm=True) == {"imported": 3, "already_owned": 0}
-    owned = {t["title"]: t for t in (await run("get_titles", list="owned"))["titles"]}
-    assert (owned["Dune"]["ownership"], owned["Dune"]["watched"], owned["Show"]["ownership"]) == ([AMAZON, "Blu-ray"], True, [AMAZON])
-    again = await run("amazon_purchases_preview", file=await upload(CSV))
-    assert (again["importable"], again["already_owned"]) == (0, 3)
-    assert "SECRET" not in json.dumps([report, again, hass_storage.get(f"{DOMAIN}.library")])
-    with pytest.raises(ServiceValidationError, match="Title, Offer Type"):
-        await run("amazon_purchases_preview", file=await upload("a,b\n1,2\n"))

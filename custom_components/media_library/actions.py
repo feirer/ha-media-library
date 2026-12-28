@@ -12,7 +12,6 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
-from .amazon import async_import, async_preview, read_upload
 from .const import CONF_TV_LIBRARY, CONF_TV_USER, DOMAIN, OWNERSHIP_LABELS
 from .services import service_label
 from .storage import empty_flags
@@ -84,8 +83,10 @@ async def _describe(hass: HomeAssistant, user_id: str, media_type: str, tmdb_id:
         "services": [service_label(name) for name in title["services"]],
         "watchlist": flags.get("watchlist", False),
         "watched": flags.get("watched", False),
+        "notify": flags.get("notify", False),
         "seasons_watched": flags.get("seasons", []),
         "ownership": [OWNERSHIP_LABELS[name] for name in flags.get("ownership", [])],
+        "ownership_seasons": {OWNERSHIP_LABELS[name]: seasons for name, seasons in flags.get("ownership_seasons", {}).items()},
         "user_rating": flags.get("rating"),
         "tip": flags.get("tip"),
     }
@@ -137,6 +138,36 @@ def _tip(flags: dict[str, Any], text: str, source: str | None) -> dict[str, Any]
     return old if old and {**old, **new} == old else {**new, "at": dt_util.utcnow().isoformat()}
 
 
+def _check_released(seasons: set[int], aired: set[int]) -> None:
+    if unknown := seasons - aired:
+        raise ServiceValidationError(
+            f"Not a released season: {', '.join(map(str, sorted(unknown)))}. Released: {', '.join(map(str, sorted(aired))) or 'none'}"
+        )
+
+
+def _ownership_changes(data: dict[str, Any], title: dict[str, Any], flags: dict[str, Any]) -> dict[str, Any]:
+    """Return how a title is owned; with seasons given, only those are added or taken away."""
+    owned = set(flags["ownership"])
+    parts = {kind: set(seasons) for kind, seasons in flags["ownership_seasons"].items()}
+    aired, given = set(aired_seasons(title)), set(data.get("ownership_seasons", []))
+    _check_released(given, aired)
+    for kind in data.get("ownership_add", []):
+        if not given:
+            parts.pop(kind, None)
+        elif kind not in owned or kind in parts:
+            # Owning the whole series already includes the season.
+            parts[kind] = parts.get(kind, set()) | given
+        owned.add(kind)
+    for kind in owned.intersection(data.get("ownership_remove", [])):
+        left = parts.get(kind, aired) - given if given else set()
+        if not left:
+            owned.discard(kind)
+            parts.pop(kind, None)
+        elif kind in parts or left != aired:
+            parts[kind] = left
+    return {"ownership": sorted(owned), "ownership_seasons": {kind: sorted(seasons) for kind, seasons in parts.items()}}
+
+
 def _season_changes(data: dict[str, Any], title: dict[str, Any], flags: dict[str, Any]) -> dict[str, Any]:
     """Return the ticked seasons and whether that makes a series watched, by the same rules as on the page."""
     aired = set(aired_seasons(title))
@@ -145,10 +176,7 @@ def _season_changes(data: dict[str, Any], title: dict[str, Any], flags: dict[str
         return {} if data["watched"] == flags["watched"] else {"seasons": sorted(aired) if data["watched"] else []}
     if not (add := set(data.get("seasons_add", []))) | (remove := set(data.get("seasons_remove", []))):
         return {}
-    if unknown := (add | remove) - aired:
-        raise ServiceValidationError(
-            f"Not a released season: {', '.join(map(str, sorted(unknown)))}. Released: {', '.join(map(str, sorted(aired))) or 'none'}"
-        )
+    _check_released(add | remove, aired)
     ticked = set(flags["seasons"]) or (aired if flags["watched"] else set())
     seasons = (ticked | add) - remove
     return {"seasons": sorted(seasons), "watched": aired <= seasons if remove else flags["watched"] or aired <= seasons}
@@ -157,25 +185,25 @@ def _season_changes(data: dict[str, Any], title: dict[str, Any], flags: dict[str
 async def _update_title(call: ServiceCall) -> dict[str, Any]:
     user_id, store, data = await _user_id(call), _data(call.hass)["library_store"], call.data
     if not data.keys() - {"media_type", "tmdb_id", "tip_from", "person"}:
-        raise ServiceValidationError("Nothing to change: give at least one of watchlist, watched, seasons, ownership or tip")
+        raise ServiceValidationError("Nothing to change: give at least one of watchlist, watched, notify, seasons, ownership or tip")
     for field in ("seasons", "ownership"):
         if both := set(data.get(f"{field}_add", [])) & set(data.get(f"{field}_remove", [])):
             raise ServiceValidationError(f"{field}: cannot add and remove at once: {', '.join(map(str, sorted(both)))}")
     by_season = "seasons_add" in data or "seasons_remove" in data
-    if by_season and data["media_type"] == "movie":
+    if "ownership_seasons" in data and not data.keys() & {"ownership_add", "ownership_remove"}:
+        raise ServiceValidationError("ownership_seasons needs ownership_add or ownership_remove")
+    if (by_season or "ownership_seasons" in data) and data["media_type"] == "movie":
         raise ServiceValidationError("Only series have seasons")
     if by_season and "watched" in data:
         raise ServiceValidationError("Give either watched for the whole series or single seasons")
     key = data["media_type"], data["tmdb_id"]
     title = await _known_title(call)
-    before = store.get_item(user_id, *key) or empty_flags()
-    changes = {field: data[field] for field in ("watchlist", "watched") if field in data}
+    before = empty_flags() | (store.get_item(user_id, *key) or {})
+    changes = {field: data[field] for field in ("watchlist", "watched", "notify") if field in data}
     if key[0] == "tv":
         changes |= _season_changes(data, title, before)
     if "ownership_add" in data or "ownership_remove" in data:
-        changes["ownership"] = sorted(
-            {*before["ownership"], *data.get("ownership_add", [])} - {*data.get("ownership_remove", [])}
-        )
+        changes |= _ownership_changes(data, title, before)
     if "tip" in data:
         changes["tip"] = _tip(before, data["tip"], data.get("tip_from"))
     return await _save(call, user_id, key, before, changes)
@@ -195,7 +223,7 @@ async def _recommendation(call: ServiceCall) -> dict[str, Any]:
     """Leave or remove the tip of a title; the watchlist stays as it is."""
     user_id, key = await _user_id(call), (call.data["media_type"], call.data["tmdb_id"])
     await _known_title(call)
-    before = _data(call.hass)["library_store"].get_item(user_id, *key) or empty_flags()
+    before = empty_flags() | (_data(call.hass)["library_store"].get_item(user_id, *key) or {})
     return await _save(call, user_id, key, before, {
         "tip": _tip(before, call.data.get("reason", ""), call.data.get("from"))
     })
@@ -226,27 +254,6 @@ async def _finish_reminder(call: ServiceCall) -> dict[str, Any]:
     return reminder
 
 
-async def _amazon_preview(call: ServiceCall) -> dict[str, Any]:
-    user_id, data = await _user_id(call), _data(call.hass)
-    text = await call.hass.async_add_executor_job(read_upload, call.hass, call.data["file"])
-    try:
-        report, data["amazon_previews"][user_id] = await async_preview(data["tmdb"], data["library_store"], user_id, text)
-    except TmdbError as err:
-        raise HomeAssistantError(str(err)) from err
-    return report
-
-
-async def _amazon_import(call: ServiceCall) -> dict[str, Any]:
-    user_id, data = await _user_id(call), _data(call.hass)
-    if not call.data["confirm"]:
-        raise ServiceValidationError("Set confirm to true to import what the preview showed")
-    if (titles := data["amazon_previews"].get(user_id)) is None:
-        raise ServiceValidationError("Run media_library.amazon_purchases_preview first")
-    added = await async_import(data["library_store"], user_id, titles)
-    data["amazon_previews"].pop(user_id, None)
-    return {"imported": added, "already_owned": len(titles) - added}
-
-
 async def _vod_tracker(call: ServiceCall) -> dict[str, Any]:
     user_id, data = await _user_id(call), _data(call.hass)
     if not (tracker := data["vod_tracker"]):
@@ -269,10 +276,12 @@ def async_register_actions(hass: HomeAssistant) -> None:
         **_TITLE,
         vol.Optional("watchlist"): cv.boolean,
         vol.Optional("watched"): cv.boolean,
+        vol.Optional("notify"): cv.boolean,
         vol.Optional("seasons_add"): _SEASONS,
         vol.Optional("seasons_remove"): _SEASONS,
         vol.Optional("ownership_add"): vol.All(cv.ensure_list, [_ownership]),
         vol.Optional("ownership_remove"): vol.All(cv.ensure_list, [_ownership]),
+        vol.Optional("ownership_seasons"): vol.All(_SEASONS, vol.Length(min=1)),
         vol.Optional("tip"): _REASON,
         vol.Optional("tip_from"): _NAME,
         **_PERSON,
@@ -293,12 +302,6 @@ def async_register_actions(hass: HomeAssistant) -> None:
         hass.services.async_register(DOMAIN, name, _finish_reminder, vol.Schema({
             vol.Required("reminder_id"): cv.string, **_PERSON,
         }), SupportsResponse.OPTIONAL)
-    hass.services.async_register(DOMAIN, "amazon_purchases_preview", _amazon_preview, vol.Schema({
-        vol.Required("file"): cv.string, **_PERSON,
-    }), SupportsResponse.ONLY)
-    hass.services.async_register(DOMAIN, "amazon_purchases_import", _amazon_import, vol.Schema({
-        vol.Required("confirm"): cv.boolean, **_PERSON,
-    }), SupportsResponse.OPTIONAL)
     # Administrators only: the history covers everyone who uses the tracked accounts.
     for name, response in (
         ("vod_tracker_preview", SupportsResponse.ONLY), ("vod_tracker_sync", SupportsResponse.OPTIONAL)

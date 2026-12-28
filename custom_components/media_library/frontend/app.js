@@ -4,7 +4,12 @@ import { BASE, keyOf } from './parts.js';
 
 const TARGET_KEY = 'media-library-target';
 const EMPTY = { services: [], tvs: [], genres: { movie: [], tv: [] } };
+// What else changes together with a flag, so taking a change back restores all of it.
+const RELATED = { watchlist: ['watchlist_at'], watched: ['watched_at', 'seasons', 'rating'], ownership: ['ownership_at', 'ownership_seasons'] };
 const NO_FLAGS = { watchlist: false, watched: false, ownership: [], seasons: [] };
+
+/** The changes that bring back how a title was marked before. */
+export const undoOf = (before, changes) => Object.fromEntries(Object.keys(changes).flatMap(field => [field, ...(RELATED[field] || [])]).map(field => [field, before[field]]));
 
 /** What the page and the dashboard card share: data, personal flags and opening services. */
 export class MediaLibraryApp extends LitElement {
@@ -54,7 +59,7 @@ export class MediaLibraryApp extends LitElement {
   /** Fetch the services of titles whose response did not include them. */
   async annotate(items) {
     const keys = [...new Set(items.filter(i => !i.services && !this.services.has(keyOf(i))).map(keyOf))];
-    keys.forEach(key => this.services.set(key, []));
+    keys.forEach(key => this.services.set(key, undefined));
     for (let i = 0; i < keys.length; i += 40) {
       const part = keys.slice(i, i + 40);
       try {
@@ -65,7 +70,7 @@ export class MediaLibraryApp extends LitElement {
     }
   }
 
-  /** Save personal flags; shows them at once and goes back if saving fails. */
+  /** Save personal flags; shows them at once and goes back if saving fails. Returns whether it worked. */
   async setFlags(item, changes) {
     const key = keyOf(item);
     const before = this.flagsOf(item);
@@ -73,18 +78,29 @@ export class MediaLibraryApp extends LitElement {
     this._saves.set(key, run);
     this.flags.set(key, { ...before, ...changes });
     this.requestUpdate();
+    let done = true;
     try {
       const saved = await this.hass.callApi('POST', `media_library/item/${item.media_type}/${item.id}`, changes);
       if (this._saves.get(key) === run) this.flags.set(key, saved);
     } catch {
       if (this._saves.get(key) === run) this.flags.set(key, before);
       this.notify(t('Speichern fehlgeschlagen.'));
+      done = false;
     }
     this.requestUpdate();
+    return done;
   }
 
-  notify(message) {
-    this.dispatchEvent(new CustomEvent('hass-notification', { detail: { message }, bubbles: true, composed: true }));
+  /** Change titles and offer to take it back. */
+  async change(items, changes, message) {
+    const undo = items.map(item => [item, undoOf(this.flagsOf(item), changes)]);
+    const done = await Promise.all(items.map(item => this.setFlags(item, changes)));
+    const back = undo.filter((_, i) => done[i]);
+    if (back.length) this.notify(message, { text: t('Rückgängig'), action: () => back.forEach(([item, before]) => this.setFlags(item, before)) });
+  }
+
+  notify(message, action) {
+    this.dispatchEvent(new CustomEvent('hass-notification', { detail: { message, ...(action ? { action, duration: 8000 } : {}) }, bubbles: true, composed: true }));
   }
 
   // --- where to watch ---

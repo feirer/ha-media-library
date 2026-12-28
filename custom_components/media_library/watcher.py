@@ -1,4 +1,4 @@
-"""Tell people when a saved title starts streaming on their services or a series they watched has a new season."""
+"""Tell people when a title or season they wait for starts streaming on their services, or a series has a new season."""
 
 from __future__ import annotations
 
@@ -23,8 +23,9 @@ _LOGGER = logging.getLogger(__name__)
 _TEXTS = {
     "de": {
         "service_title": "Jetzt bei {services}",
-        "service_message": "„{title}“ von deiner Merkliste läuft jetzt bei {services}.",
-        "service_many": "{count} gemerkte Titel laufen jetzt",
+        "service_message": "„{title}“ läuft jetzt bei {services}.",
+        "service_many": "{count} Titel laufen jetzt bei deinen Diensten",
+        "some_seasons": "{title} (Staffel {seasons})",
         "season_title": "Neue Staffel: {title}",
         "season_message": "Staffel {season} ist erschienen.",
         "season_where": " Die Serie läuft bei {services}.",
@@ -35,8 +36,9 @@ _TEXTS = {
     },
     "en": {
         "service_title": "Now on {services}",
-        "service_message": "“{title}” from your watchlist is now on {services}.",
-        "service_many": "{count} titles from your watchlist are now streaming",
+        "service_message": "“{title}” is now on {services}.",
+        "service_many": "{count} titles are now on your services",
+        "some_seasons": "{title} (season {seasons})",
         "season_title": "New season: {title}",
         "season_message": "Season {season} is out.",
         "season_where": " The series is on {services}.",
@@ -70,15 +72,23 @@ async def async_check_titles(hass: HomeAssistant, tmdb: TmdbClient, store: Libra
     last = store.last_check
     known = last["titles"] if last.get("settings") == settings else {}
     known_seasons = last.get("seasons", {})
+    known_offers = last.get("season_services", {}) if last.get("settings") == settings else {}
     keys = list(dict.fromkeys([*wanted, *followed]))
     titles = await asyncio.gather(*(tmdb.async_basics(*key, fresh=True) for key in keys), return_exceptions=True)
+    offers = await asyncio.gather(*(
+        _season_services(tmdb, ref, title) for ref, title in zip(keys, titles, strict=True)
+    ))
+    season_services: dict[str, dict[str, list[str]]] = {}
     current: dict[str, list[str]] = {}
     seasons: dict[str, int] = {}
     streaming: dict[str, list[dict[str, Any]]] = {}
     new_seasons: dict[str, list[dict[str, Any]]] = {}
-    for ref, title in zip(keys, titles, strict=True):
+    for ref, title, by_season in zip(keys, titles, offers, strict=True):
         media_type, tmdb_id = ref
         key = f"{media_type}:{tmdb_id}"
+        before = known_offers.get(key, {})
+        if media_type == "tv":
+            season_services[key] = before if by_season is None else by_season
         if isinstance(title, TmdbError):
             if key in known and ref in wanted:
                 current[key] = known[key]
@@ -101,6 +111,15 @@ async def async_check_titles(hass: HomeAssistant, tmdb: TmdbClient, store: Libra
             if title["services"] and known.get(key) == []:
                 for user_id in wanted[ref]:
                     streaming.setdefault(user_id, []).append(news)
+        # A season that was not out before is announced as a new season instead.
+        if arrived := [n for n, names in (by_season or {}).items() if names and before.get(n) == []]:
+            for user_id in {*wanted.get(ref, []), *followed.get(ref, {})}:
+                missing = store.missing_seasons(user_id, tmdb_id, [int(n) for n in arrived])
+                if missing and news not in streaming.get(user_id, []):
+                    names = dict.fromkeys(name for n in missing for name in by_season[str(n)])
+                    streaming.setdefault(user_id, []).append(
+                        {**news, "seasons": missing, "services": [service_label(name) for name in names]}
+                    )
         if ref in followed:
             latest = _latest_season(title)
             # Never lower, so a date TMDB corrects back and forth is announced once.
@@ -110,7 +129,7 @@ async def async_check_titles(hass: HomeAssistant, tmdb: TmdbClient, store: Libra
                     if latest not in seen:
                         new_seasons.setdefault(user_id, []).append({**news, "season": latest})
     # Saved before sending, so a failing phone does not repeat the message every day.
-    await store.async_save_check({"settings": settings, "titles": current, "seasons": seasons})
+    await store.async_save_check({"settings": settings, "titles": current, "seasons": seasons, "season_services": season_services})
     if options.get(CONF_NOTIFY, True):
         for user_id, items in streaming.items():
             if await is_active(hass, user_id):
@@ -123,6 +142,17 @@ async def async_check_titles(hass: HomeAssistant, tmdb: TmdbClient, store: Libra
                 await _announce_seasons(hass, user_id, items)
 
 
+async def _season_services(tmdb: TmdbClient, ref: tuple[str, int], title: Any) -> dict[str, list[str]] | None:
+    """Return the user's services by season, or None if TMDB does not answer."""
+    if ref[0] != "tv" or isinstance(title, BaseException):
+        return None
+    try:
+        # Keys as JSON stores them, so they compare with the last check.
+        return {str(n): offer["services"] for n, offer in (await tmdb.async_season_offers(ref[1], fresh=True)).items()}
+    except TmdbError:
+        return None
+
+
 async def is_active(hass: HomeAssistant, user_id: str) -> bool:
     user = await hass.auth.async_get_user(user_id)
     return bool(user and user.is_active)
@@ -130,6 +160,10 @@ async def is_active(hass: HomeAssistant, user_id: str) -> bool:
 
 async def _announce_streaming(hass: HomeAssistant, user_id: str, items: list[dict[str, Any]]) -> None:
     texts = await async_texts(hass, user_id)
+    items = [
+        {**item, "title": texts["some_seasons"].format(title=item["title"], seasons=", ".join(map(str, item["seasons"])))}
+        if "seasons" in item else item for item in items
+    ]
     if len(items) == 1:
         values = {"title": items[0]["title"], "services": ", ".join(items[0]["services"])}
         title, message, url = texts["service_title"].format(**values), texts["service_message"].format(**values), items[0]["url"]

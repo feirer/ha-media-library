@@ -23,7 +23,11 @@ _FLAGS: dict[str, Any] = {
     "watched_at": None,
     "ownership": [],
     "ownership_at": None,
+    # {kind: [season]} if only those seasons are owned, otherwise it is the whole title; missing before 0.15.
+    "ownership_seasons": {},
     "seasons": [],
+    # Asked to be told about this title, also without it being on the watchlist; missing before 0.15.
+    "notify": False,
     # {"text", "from", "at"}; missing in titles saved before 0.8.
     "tip": None,
     # One of RATINGS, only for watched titles; missing in titles saved before 0.13.
@@ -81,22 +85,33 @@ class LibraryStore:
         return [deepcopy(item) for item in self._data["users"].get(user_id, {}).values()]
 
     def get_watchlists(self) -> dict[tuple[str, int], list[str]]:
-        """Return the unwatched titles on any watchlist with the users who want them."""
+        """Return the titles to look out for, on a watchlist and unwatched or asked for, with the users who want them."""
         wanted: dict[tuple[str, int], list[str]] = {}
         for user_id, items in self._data["users"].items():
             for item in items.values():
-                if item["watchlist"] and not item["watched"]:
+                if item.get("notify") or (item["watchlist"] and not item["watched"]):
                     wanted.setdefault((item["media_type"], item["tmdb_id"]), []).append(user_id)
         return wanted
 
     def get_followed_series(self) -> dict[tuple[str, int], dict[str, list[int]]]:
-        """Return the series people have seen, fully or in part, with the seasons each of them ticked."""
+        """Return the series people have seen, fully or in part, or asked for, with the seasons each of them ticked."""
         followed: dict[tuple[str, int], dict[str, list[int]]] = {}
         for user_id, items in self._data["users"].items():
             for item in items.values():
-                if item["media_type"] == "tv" and (item["watched"] or item["seasons"]):
+                if item["media_type"] == "tv" and (item["watched"] or item["seasons"] or item.get("notify")):
                     followed.setdefault(("tv", item["tmdb_id"]), {})[user_id] = item["seasons"]
         return followed
+
+    def missing_seasons(self, user_id: str, tmdb_id: int, seasons: list[int]) -> list[int]:
+        """Return which of the seasons a user has neither seen nor owns."""
+        item = self.get_item(user_id, "tv", tmdb_id) or empty_flags()
+        if item["watched"] and not item["seasons"]:
+            return []
+        parts = item.get("ownership_seasons", {})
+        return [
+            n for n in seasons
+            if n not in item["seasons"] and not any(n in parts.get(kind, [n]) for kind in item["ownership"])
+        ]
 
     @property
     def last_check(self) -> dict[str, Any]:
@@ -115,6 +130,10 @@ class LibraryStore:
         key = f"{media_type}:{tmdb_id}"
         user_items = self._data["users"].setdefault(user_id, {})
         item = user_items.setdefault(key, {"media_type": media_type, "tmdb_id": tmdb_id, **empty_flags()})
+        if "ownership" in changes or "ownership_seasons" in changes:
+            seasons = changes.get("ownership_seasons", item.get("ownership_seasons", {}))
+            owned = [kind for kind in changes.get("ownership", item["ownership"]) if seasons.get(kind) != []]
+            changes = {**changes, "ownership": owned, "ownership_seasons": {k: v for k, v in seasons.items() if k in owned}}
         for field in ("watchlist", "watched", "ownership"):
             if field in changes and bool(changes[field]) != bool(item[field]):
                 item[f"{field}_at"] = (at or dt_util.utcnow().isoformat()) if changes[field] else None

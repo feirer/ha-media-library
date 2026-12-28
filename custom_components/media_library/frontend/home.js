@@ -1,7 +1,8 @@
 import { historyRows } from './history.js';
 import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
-import { facts, failed, hrefOf, icon, keyOf, message, posterRow, stage, waiting, watchButtons } from './parts.js';
+import { coverRow } from './cover.js';
+import { facts, failed, hrefOf, icon, keyOf, message, stage, waiting, watchButtons } from './parts.js';
 
 const CHOICE_KEY = 'media-library-tonight';
 
@@ -47,6 +48,6 @@ export function homeView(app) {
       <div class="actions">${watchButtons(app, tonight, app.screen)}<a class="button" href=${hrefOf(tonight)}>${icon('information-outline')}${t('Details')}</a>
         ${next ? html`<button class="button" @click=${next}>${icon('shuffle-variant')}${t('Anderer Vorschlag')}</button>` : nothing}</div></div>`) : nothing}
     ${started || nothing}
-    ${rows.map(row => posterRow(app, titles[row.id], row.items, row.id === 'tips' ? item => item.flags.tip.text : undefined))}
+    ${rows.map(row => coverRow(app, titles[row.id], row.items, { list: row.id, note: row.id === 'tips' ? item => item.flags.tip.text : undefined }))}
     ${played || nothing}`;
 }

@@ -72,6 +72,38 @@ class TmdbClient:
         names = [provider["provider_name"] for kind in _STREAMING for provider in providers.get(kind, [])]
         return [service for service in self.services if any(_belongs_to(name, service) for name in names)]
 
+    def offers(self, providers: dict[str, Any]) -> dict[str, list[str]]:
+        """Return the user's services with a title and where else it streams or can be rented or bought. TMDB has no prices."""
+        def names(*kinds: str) -> list[str]:
+            return list(dict.fromkeys(provider["provider_name"] for kind in kinds for provider in providers.get(kind, [])))
+
+        stream = [name for name in names(*_STREAMING) if not any(_belongs_to(name, own) for own in self.services)]
+        return {
+            "services": self.service_names(providers),
+            # The same service booked through Amazon or Apple only makes the list longer.
+            "stream": [name for name in stream if not name.lower().endswith(" channel")] or stream,
+            "rent": names("rent"),
+            "buy": names("buy"),
+        }
+
+    async def async_season_offers(self, tmdb_id: int, *, fresh: bool = False) -> dict[int, dict[str, list[str]]]:
+        """Return the offers of every released season, cached for a day unless fresh."""
+        seasons = sorted(aired_seasons(await self.async_basics("tv", tmdb_id)))
+        # TMDB answers at most 20 of them at once.
+
+        async def page(part: list[int]) -> dict[str, Any]:
+            path, fields = f"/tv/{tmdb_id}", ",".join(f"season/{n}/watch/providers" for n in part)
+            if fresh:
+                self._cache.pop((path, ("append_to_response", fields)), None)
+            return await self._get_cached(path, append_to_response=fields)
+
+        pages = await asyncio.gather(*(page(seasons[i:i + 20]) for i in range(0, len(seasons), 20)))
+        found = {field: value for page in pages for field, value in page.items()}
+        return {
+            n: self.offers(found[field].get("results", {}).get(self.region, {}))
+            for n in seasons if (field := f"season/{n}/watch/providers") in found
+        }
+
     async def async_check_key(self) -> None:
         """Raise TmdbAuthError if TMDB does not accept the API key."""
         await self._get("/configuration")
@@ -91,15 +123,6 @@ class TmdbClient:
         """Search movies and TV series together; excludes people/results without media."""
         data = await self._get("/search/multi", query=query, page=page, include_adult="false")
         return [item for item in data.get("results", []) if item.get("media_type") in {"movie", "tv"}]
-
-    async def async_search_type(self, media_type: str, query: str, *, pages: int) -> list[dict[str, Any]]:
-        """Search only movies or only series, over several pages."""
-        path, params = f"/search/{media_type}", {"query": query, "include_adult": "false"}
-        first = await self._get_cached(path, page=1, **params)
-        more = await asyncio.gather(*(
-            self._get_cached(path, page=page, **params) for page in range(2, min(first.get("total_pages", 1), pages) + 1)
-        ))
-        return [item for data in (first, *more) for item in data.get("results", [])]
 
     async def async_details(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
         """Return detail, cast, trailers, related titles and regional provider data in one request."""

@@ -24,6 +24,8 @@ from .const import (
     CONF_NOTIFY,
     CONF_NOTIFY_SEASONS,
     CONF_NOTIFY_TIME,
+    CONF_PRICES_ENABLED,
+    CONF_PRICES_KEY,
     CONF_REGION,
     CONF_SERVICES,
     CONF_TMDB_API_KEY,
@@ -39,6 +41,7 @@ from .const import (
     DOMAIN,
     PANEL_URL,
 )
+from .prices import PriceClient
 from .reminders import Reminders
 from .restart import async_waiting_version
 from .storage import LibraryStore
@@ -77,8 +80,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "settings": settings,
         "library_store": library_store,
         "reminders": reminders,
-        # Certain titles of the last Amazon preview by user, until they are imported or Home Assistant restarts.
-        "amazon_previews": {},
+        "prices": PriceClient(
+            hass, key=settings[CONF_PRICES_KEY], region=settings.get(CONF_REGION, DEFAULT_REGION)
+        ) if settings.get(CONF_PRICES_ENABLED) else None,
         "vod_tracker": VodTracker(
             hass, url=settings[CONF_VOD_URL], token=settings[CONF_VOD_TOKEN],
             days=settings.get(CONF_VOD_DAYS, DEFAULT_VOD_DAYS),

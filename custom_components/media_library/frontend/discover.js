@@ -1,6 +1,7 @@
 import { locale, t } from './i18n.js';
 import { html, nothing } from './lit.js';
-import { types, chip, chips, failed, grid, icon, keyOf, message, waiting } from './parts.js';
+import { grid, viewSwitch } from './cover.js';
+import { types, chip, chips, failed, icon, keyOf, message, waiting } from './parts.js';
 
 const RATINGS = ['6', '7', '8'];
 const sorts = () => [['popular', t('Beliebteste')], ['newest', t('Neueste')], ['rating', t('Beste Bewertung')]];
@@ -71,10 +72,10 @@ export function discoverView(app) {
   if (!state.items) content = state.error ? failed(() => loadDiscover(app)) : waiting();
   else content = html`${items.length ? grid(app, items) : message(state.more ? t('Hier ist nichts Neues für dich dabei.') : t('Kein Titel passt zu diesen Filtern.'))}
     ${state.error ? failed(() => loadDiscover(app, state.page + 1))
-      : state.more ? html`<div class="message"><button class="button" ?disabled=${state.loading} @click=${() => loadDiscover(app, state.page + 1)}>${state.loading ? t('Wird geladen …') : t('Mehr laden')}</button></div>` : nothing}`;
+      : state.more ? html`<div class="message"><button class="button" data-more=${items.length ? state.page : nothing} ?disabled=${state.loading} @click=${() => loadDiscover(app, state.page + 1)}>${state.loading ? t('Wird geladen …') : t('Mehr laden')}</button></div>` : nothing}`;
   return html`<h1 class="hidden">${t('Entdecken')}</h1>
-    <div class="wide">${filters(app)}</div>
-    <button class="button slim" @click=${e => e.currentTarget.nextElementSibling.showModal()}>${icon('tune-variant')}${t('Filter')}${active ? ` (${active})` : ''}</button>
+    <div class="top"><div class="wide">${filters(app)}</div>
+    <button class="button slim" @click=${e => e.currentTarget.parentElement.nextElementSibling.showModal()}>${icon('tune-variant')}${t('Filter')}${active ? ` (${active})` : ''}</button>${viewSwitch(app)}</div>
     <dialog class="sheet" aria-label=${t('Filter')} @click=${e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
       <div>${filters(app)}<form method="dialog"><button class="button main">${t('Fertig')}</button></form></div></dialog>
     ${content}`;

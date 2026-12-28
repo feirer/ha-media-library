@@ -2,6 +2,7 @@ import { MediaLibraryApp } from './app.js';
 import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
 import { styles } from './styles.js';
+import { closePeek, openCard, placePeek } from './cover.js';
 import { discoverView, loadDiscover, newDiscover } from './discover.js';
 import { loadHistory } from './history.js';
 import { homeView } from './home.js';
@@ -10,7 +11,7 @@ import { loadPerson, personView } from './person.js';
 import { nextBox } from './remote.js';
 import { searchView } from './search.js';
 import { titleView } from './title.js';
-import { BASE, icon } from './parts.js';
+import { BASE, icon, loadBrands } from './parts.js';
 
 const SCREEN = '/screen';
 const EDITS_TEXT = ['ArrowLeft', 'ArrowRight', 'Backspace'];
@@ -44,6 +45,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
     else { this.trailer = id; this.requestUpdate(); }
   }
   async start() {
+    loadBrands(this.hass).then(() => this.requestUpdate());
     await super.start();
     if (!this.config.tv_user) return;
     // Home Assistant's settings do not offer this page as the first one, so the TV's user gets it here.
@@ -59,6 +61,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
     super.disconnectedCallback();
     window.removeEventListener('keydown', this._remote);
     this._kiosk(false);
+    closePeek(this);
   }
   /** Hide the sidebar of Home Assistant. */
   _kiosk(enable) {
@@ -132,8 +135,11 @@ class MediaLibraryPanel extends MediaLibraryApp {
     if (this._entered) { this._scroll.set(this._path, this._scroller.scrollTop); this._moved = true; }
     this._entered = this._restore = true;
     this._path = this.path;
-    this.trailer = null;
+    this.trailer = this.sheet = null;
+    closePeek(this);
     const [view, id] = this.path.split('/').filter(Boolean);
+    // Posters show how far a title was watched.
+    if (view) this.ready.then(() => { if (this.config.history && !this.store.history) loadHistory(this); });
     if (!view) {
       this.load('home', 'home');
       this.ready.then(() => { if (this.config.history) loadHistory(this); });
@@ -142,7 +148,6 @@ class MediaLibraryPanel extends MediaLibraryApp {
     else if (view === 'discover') { if (!this.discover.items) loadDiscover(this); }
     else if (view === 'person' && /^\d+$/.test(id)) loadPerson(this);
     else if ((view === 'movie' || view === 'tv') && /^\d+$/.test(id)) {
-      this.ready.then(() => { if (this.config.history && !this.store.history?.value) loadHistory(this); });
       this.load(this.path, `item/${view}/${id}`).then(() => {
         const item = this.store[`/${view}/${id}`].value;
         if (item) this.annotate([...item.related, ...(item.collection?.parts || [])]);
@@ -160,8 +165,27 @@ class MediaLibraryPanel extends MediaLibraryApp {
       if (focus) focus.focus({ preventScroll: true });
     }
     if (this.screen) this._placeFocus();
+    this._loadMore();
+    if (this.peek?.el.isConnected) placePeek(this.renderRoot, this.peek);
+    const more = this.renderRoot.querySelector('#more');
+    if (more && !more.open) more.showModal();
     const trailer = this.renderRoot.querySelector('#trailer');
     if (trailer && !trailer.open) trailer.showModal();
+  }
+
+  // A row that moves takes its title away from under the open card; on the TV the card follows.
+  _scrolled = { capture: true, passive: true, handleEvent: () => { if (this.peek?.tv) placePeek(this.renderRoot, this.peek); else if (this.peek) closePeek(this); } };
+
+  /** Press "load more" shortly before the end of the list comes into view, once per page. */
+  _loadMore() {
+    const button = this.renderRoot.querySelector('[data-more]:not([disabled])');
+    const page = button?.dataset.more;
+    if (page === this._more) return;
+    this._more = page;
+    this._end?.disconnect();
+    if (!button) return;
+    this._end = new IntersectionObserver(([entry]) => { if (entry.isIntersecting && !button.disabled) button.click(); }, { rootMargin: '600px' });
+    this._end.observe(button);
   }
 
   // --- an update waits for a restart ---
@@ -192,7 +216,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
     const isDetail = ['movie', 'tv', 'person'].includes(view);
     const views = { '': homeView, discover: discoverView, library: libraryView, search: searchView, movie: titleView, tv: titleView, person: personView };
     const tab = (name, label) => html`<a href="${BASE}${name && `/${name}`}" aria-current=${view === name ? 'page' : nothing}>${label}</a>`;
-    return html`<div class="app ${this.screen ? 'tv' : ''}" @click=${this._click} @keydown=${e => { if (e.key === 'Escape') this._closeMenus(); }}>
+    return html`<div class="app ${this.screen ? 'tv' : ''}" @click=${this._click} @scroll=${this._scrolled} @keydown=${e => { if (e.key === 'Escape') { this._closeMenus(); closePeek(this); } }}>
       <header>
         ${isDetail && !this.screen ? html`<button class="round" aria-label=${t('Zurück')} @click=${this.back}>${icon('arrow-left')}</button>` : nothing}
         ${!isDetail && !this.screen && (this.narrow || this.hass.dockedSidebar === 'always_hidden')
@@ -204,8 +228,9 @@ class MediaLibraryPanel extends MediaLibraryApp {
       </header>
       <main tabindex="-1">${this._update()}${(views[view] || homeView)(this, view, id)}</main>
       <footer><a href="https://www.themoviedb.org" target="_blank" rel="noopener"><img src="/media_library/tmdb.svg" alt="TMDB"></a>
-        <p>${t('Filmdaten und Bilder von TMDB, Verfügbarkeit von')} <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.
+        <p>${t('Filmdaten und Bilder von TMDB, Verfügbarkeit von')} <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.${this.config.prices ? html` ${t('Preise von')} <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>.` : nothing}
           <span lang="en">This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p></footer>
+      ${openCard(this)}
       ${this.trailer ? html`<dialog id="trailer" aria-label="Trailer" @close=${() => { this.trailer = null; this.requestUpdate(); }}>
         <form method="dialog"><button class="round" aria-label=${t('Trailer schließen')}>${icon('close')}</button></form>
         <iframe src="https://www.youtube-nocookie.com/embed/${this.trailer}?autoplay=1" title="Trailer" allow="autoplay; fullscreen; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>

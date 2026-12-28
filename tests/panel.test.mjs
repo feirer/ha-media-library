@@ -5,6 +5,7 @@ import test from 'node:test';
 globalThis.HTMLElement = class {};
 globalThis.document = { createTreeWalker: () => ({}), createComment: () => ({}) };
 const base = '../custom_components/media_library/frontend/';
+const { known } = await import(`${base}cover.js`);
 const { discoverQuery, newDiscover, periods } = await import(`${base}discover.js`);
 const { chosen, groups, recent } = await import(`${base}history.js`);
 const { pick, tonightOf } = await import(`${base}home.js`);
@@ -12,7 +13,8 @@ const { ENGLISH, locale, setLanguage, t } = await import(`${base}i18n.js`);
 const { nextBox } = await import(`${base}remote.js`);
 const { select } = await import(`${base}library.js`);
 const { age, lifeFacts, selectTitles } = await import(`${base}person.js`);
-const { airedSeasons, duration, facts } = await import(`${base}parts.js`);
+const { airedSeasons, dayOf, duration, elsewhere, facts, ownSeason, ownedAs, ownedShort, serviceIcon } = await import(`${base}parts.js`);
+const { undoOf } = await import(`${base}app.js`);
 setLanguage('de');
 
 test('the choice for tonight only counts for the same day', () => {
@@ -62,6 +64,49 @@ test('discover sends only the filters in use', () => {
 
 test('only released seasons count as watchable', () => {
   assert.deepEqual(airedSeasons({ seasons: [{ number: 1, date: '2020-01-01' }, { number: 2, date: '2999-01-01' }, { number: 3, date: null }] }), [1]);
+});
+
+test('a season is owned on its own, and a whole series can lose one', () => {
+  const one = ownSeason({}, 'amazon_digital', 1, true, [1, 2, 3]);
+  assert.deepEqual(one, { ownership: ['amazon_digital'], ownership_seasons: { amazon_digital: [1] } });
+  assert.deepEqual(ownedAs(one), ['Amazon Prime Video – digital gekauft · Staffel 1']);
+  assert.deepEqual(ownSeason(one, 'amazon_digital', 1, false, [1, 2, 3]), { ownership: [], ownership_seasons: {} });
+  assert.deepEqual(ownSeason({ ownership: ['blu_ray'] }, 'blu_ray', 2, false, [1, 2, 3]).ownership_seasons, { blu_ray: [1, 3] });
+  const offers = { stream: [], rent: ['A'], buy: ['A', 'B'] };
+  assert.equal(elsewhere(offers), 'Leihen: A · Kaufen: A, B');
+  assert.equal(elsewhere(offers, { buy: { amount: 9.9, currency: 'EUR', service: 'B' } }).replace(/\s/g, ' '), 'Leihen: A · Kaufen ab € 9,90 bei B');
+});
+
+test('badges are short and use icons only where Home Assistant has one', () => {
+  const services = ['Netflix', 'Apple TV Plus', 'YouTube Premium', 'Amazon Prime Video', 'Disney Plus', 'Joyn'];
+  const flags = { ownership: ['blu_ray', 'amazon_digital'], ownership_seasons: { amazon_digital: [1, 3], other: [2] } };
+  assert.deepEqual(ownedShort(flags), [['Blu-ray', 'disc'], ['Digital · S1, 3', 'tag']]);
+  assert.deepEqual(ownedShort({}), []);
+  assert.deepEqual(services.map(name => serviceIcon(name, false)), ['mdi:netflix', 'mdi:apple', 'mdi:youtube', undefined, undefined, undefined]);
+  assert.deepEqual(services.map(name => serviceIcon(name, true)), ['phu:netflix', 'phu:apple-tv', 'mdi:youtube', 'phu:prime-video', 'phu:disney-plus', undefined]);
+});
+
+test('the open card tells everything known about a title, and nothing else', () => {
+  const app = { config: {}, flagsOf: item => item.flags };
+  const texts = (flags, more) => known(app, { media_type: 'tv', id: 1, flags, ...more }).map(([, text]) => text);
+  assert.deepEqual(texts({}), []);
+  assert.deepEqual(texts({ watched: true, watched_at: '2026-07-02T12:00:00Z', tip: { text: 'Schau!' } }), ['Gesehen am 2. Juli 2026']);
+  assert.deepEqual(texts({ seasons: [1, 2], ownership: ['blu_ray'], notify: true, tip: { from: 'Jasper', text: 'Schau!' } }, { season_count: 4 }),
+    ['2 von 4 Staffeln', 'In deinem Besitz: Blu-ray', 'Du bekommst Bescheid', 'Tipp von Jasper: Schau!']);
+});
+
+test('taking a change back restores everything that went with it', () => {
+  const before = { watchlist: true, watchlist_at: 'a', watched: true, watched_at: 'b', seasons: [1], rating: 'up', notify: true };
+  assert.deepEqual(undoOf(before, { watched: false, seasons: [] }), { watched: true, watched_at: 'b', seasons: [1], rating: 'up' });
+  assert.deepEqual(undoOf(before, { watchlist: false }), { watchlist: true, watchlist_at: 'a' });
+});
+
+test('the day a title was watched is the one where the user is', () => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Europe/Vienna';
+  assert.equal(dayOf('2026-07-01T22:30:00+00:00'), '2026-07-02');
+  assert.equal(dayOf(new Date('2026-07-02T12:00').toISOString()), '2026-07-02');
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
 });
 
 test('the age counts full years and stops at death', () => {

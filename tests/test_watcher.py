@@ -46,7 +46,7 @@ async def test_announces_once_when_a_title_arrives(hass, hass_client, aioclient_
     assert not messages
     await _check(hass, entry, aioclient_mock, "Netflix")
     await _check(hass, entry, aioclient_mock, "Netflix", "Disney Plus")
-    assert [m["message"] for m in messages.values()] == ["„Film“ von deiner Merkliste läuft jetzt bei Netflix."]
+    assert [m["message"] for m in messages.values()] == ["„Film“ läuft jetzt bei Netflix."]
     assert [e.data["url"] for e in events] == ["/film-serien/movie/1"]
 
 
@@ -129,3 +129,46 @@ async def test_new_season_is_announced_once_to_those_who_saw_the_series(hass, ha
     data["settings"]["notify_seasons"] = False
     await check("2020-01-01", "2021-01-01", "2022-01-01")
     assert len(messages) == 1
+
+
+@pytest.mark.parametrize(("bell", "expected"), [
+    (True, ["Serie 1 (season 5): Netflix", "Serie 2 (season 3, 4, 5): Netflix"]),
+    (False, ["“Serie 1 (season 5)” is now on Netflix."]),
+])
+async def test_seasons_that_arrive_are_announced_if_still_missing(hass, hass_client, aioclient_mock, messages, bell, expected):
+    entry = await _setup(hass)
+    data = hass.data[DOMAIN][entry.entry_id]
+    client = await hass_client()
+
+    async def check(**services):
+        aioclient_mock.clear_requests()
+        seasons = [{"season_number": i, "air_date": "2020-01-01"} for i in range(1, 6)]
+        for tmdb_id in (1, 2, 3):
+            aioclient_mock.get(f"{API}/tv/{tmdb_id}", json={
+                # The series itself runs all the time, only seasons come and go.
+                "id": tmdb_id, "name": f"Serie {tmdb_id}", "seasons": seasons, "watch/providers": _on("Netflix"),
+                **{f"season/{i}/watch/providers": _on(*services.get(f"s{i}", [])) for i in range(1, 6)},
+            })
+        await watcher.async_check_titles(hass, data["tmdb"], data["library_store"], data["settings"])
+        await hass.async_block_till_done()
+
+    # Seen 1 to 3 and owns 4; perhaps the bell; nothing left to see.
+    await client.post("/api/media_library/item/tv/1", json={"seasons": [1, 2, 3], "ownership": ["other"], "ownership_seasons": {"other": [4]}})
+    if bell:
+        await client.post("/api/media_library/item/tv/2", json={"notify": True})
+    await client.post("/api/media_library/item/tv/3", json={"watched": True, "seasons": [1, 2, 3, 4, 5]})
+    await check()
+    assert not messages
+    everything = {f"s{i}": ["Netflix"] for i in range(3, 6)}
+    await check(**everything)
+    await check(**everything)
+    assert len(messages) == 1
+    assert sorted(next(iter(messages.values()))["message"].splitlines()) == expected
+
+
+async def test_the_bell_works_without_the_watchlist(hass, hass_client, aioclient_mock, messages):
+    entry = await _setup(hass)
+    await _save(hass_client, notify=True)
+    await _check(hass, entry, aioclient_mock)
+    await _check(hass, entry, aioclient_mock, "Netflix")
+    assert [m["message"] for m in messages.values()] == ["“Film” is now on Netflix."]

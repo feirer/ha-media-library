@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_DEFAULT_TV,
     CONF_MOVIE_NIGHT,
+    CONF_NOTIFY,
     CONF_TV_LIBRARY,
     CONF_TV_USER,
     CONF_TVS,
@@ -26,20 +27,37 @@ from .const import (
     OWNERSHIP,
     TV_PLATFORMS,
 )
+from .prices import PriceError
 from .services import service_info
 from .restart import async_waiting_version
 from .storage import RATINGS, empty_flags
-from .tmdb import TmdbClient, TmdbError
+from .tmdb import TmdbClient, TmdbError, aired_seasons
 from .vod_tracker import VodTracker
+
+
+
+def _time(value: Any) -> str:
+    if not isinstance(value, str) or dt_util.parse_datetime(value) is None:
+        raise vol.Invalid("not a time")
+    return value
+
 
 _CHANGES = vol.Schema(
     {
         vol.Optional("watchlist"): bool,
         vol.Optional("watched"): bool,
+        vol.Optional("notify"): bool,
         vol.Optional("ownership"): vol.All([vol.In(OWNERSHIP)], lambda v: sorted(set(v))),
+        vol.Optional("ownership_seasons"): {vol.In(OWNERSHIP): vol.All([vol.All(int, vol.Range(min=1))], lambda v: sorted(set(v)))},
         vol.Optional("seasons"): vol.All([vol.All(int, vol.Range(min=1))], lambda v: sorted(set(v))),
-        # The page can only dismiss a tip; giving one is an action.
-        vol.Optional("tip"): None,
+        # The page only dismisses a tip or takes that back; giving one is an action.
+        vol.Optional("tip"): vol.Any(None, {
+            vol.Required("text"): vol.All(str, vol.Length(min=1, max=300)),
+            vol.Required("from"): vol.Any(None, vol.All(str, vol.Length(max=40))),
+            vol.Required("at"): _time,
+        }),
+        # Only to take a change back, so the title returns to its old place in the list.
+        **{vol.Optional(f"{field}_at"): vol.Any(None, _time) for field in ("watchlist", "watched", "ownership")},
         vol.Optional("rating"): vol.Any(None, vol.In(RATINGS)),
     }
 )
@@ -127,6 +145,8 @@ def _summary(item: dict[str, Any], flags: dict[str, Any] | None = None) -> dict[
     for field in ("services", "watch_link"):
         if field in item:
             result[field] = item[field]
+    if "seasons" in item:
+        result["season_count"] = len(aired_seasons(item))
     return result
 
 
@@ -191,6 +211,8 @@ class MediaLibraryConfigView(_View):
             "services": [service_info(hass, settings, name) for name in tmdb.services],
             "tvs": tvs(hass, settings),
             "tv_user": _is_tv_user(request),
+            "prices": bool(_entry_data(hass)["prices"]),
+            "notify": settings.get(CONF_NOTIFY, True),
             "history": bool(_entry_data(hass)["vod_tracker"]) and request["hass_user"].is_admin,
             # Only administrators can restart.
             "waiting_version": await async_waiting_version(hass) if request["hass_user"].is_admin else None,
@@ -433,6 +455,7 @@ class MediaLibraryItemView(_View):
             ],
             "trailer": _trailer(details.get("videos", {}).get("results", []), tmdb.language),
             "providers": providers,
+            "offers": tmdb.offers(providers),
             "related": self.summaries(
                 request, [{"media_type": media_type, **item} for item in (related[0] or related[1])[:_ROW_LENGTH]]
             ),
@@ -447,6 +470,34 @@ class MediaLibraryItemView(_View):
             raise web.HTTPBadRequest(text="Invalid request body") from None
         store = _entry_data(request.app["hass"])["library_store"]
         return self.json(await store.async_save_item(_user_id(request), media_type, item_id, changes))
+
+
+class MediaLibrarySeasonsView(_View):
+    """Where each season of a series is available."""
+
+    url = r"/api/media_library/seasons/{tmdb_id:\d+}"
+    name = "api:media_library:seasons"
+
+    async def get(self, request: web.Request, tmdb_id: str) -> web.Response:
+        try:
+            return self.json(await self.tmdb(request).async_season_offers(int(tmdb_id)))
+        except TmdbError as err:
+            raise web.HTTPBadGateway(text=str(err)) from err
+
+
+class MediaLibraryPricesView(_View):
+    """Lowest prices of a title, if a key for them is set up."""
+
+    url = r"/api/media_library/prices/{media_type:movie|tv}/{tmdb_id:\d+}"
+    name = "api:media_library:prices"
+
+    async def get(self, request: web.Request, media_type: str, tmdb_id: str) -> web.Response:
+        if not (client := _entry_data(request.app["hass"])["prices"]):
+            raise web.HTTPNotFound(text="Prices are turned off")
+        try:
+            return self.json(await client.async_prices(media_type, int(tmdb_id)))
+        except PriceError as err:
+            raise web.HTTPBadGateway(text=str(err)) from err
 
 
 class MediaLibraryPersonView(_View):
@@ -571,6 +622,8 @@ def async_register_views(hass: HomeAssistant) -> None:
         MediaLibraryItemView,
         MediaLibraryItemsView,
         MediaLibraryPersonView,
+        MediaLibraryPricesView,
+        MediaLibrarySeasonsView,
         MediaLibraryHistoryView,
         MediaLibraryHistoryLinkView,
     ):

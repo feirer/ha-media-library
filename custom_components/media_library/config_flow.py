@@ -38,6 +38,8 @@ from .const import (
     CONF_NOTIFY,
     CONF_NOTIFY_SEASONS,
     CONF_NOTIFY_TIME,
+    CONF_PRICES_ENABLED,
+    CONF_PRICES_KEY,
     CONF_REGION,
     CONF_SERVICES,
     CONF_TMDB_API_KEY,
@@ -58,6 +60,7 @@ from .const import (
     TV_PLATFORMS,
 )
 from .api import tvs
+from .prices import PriceAuthError, PriceClient, PriceCountryError, PriceError
 from .services import lg_sources, service_info, service_label
 from .tmdb import TmdbAuthError, TmdbClient, TmdbError
 from .vod_tracker import VodTracker, VodTrackerAuthError, VodTrackerError
@@ -123,7 +126,7 @@ class MediaLibraryOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Offer the groups."""
-        return self.async_show_menu(step_id="init", menu_options=["region", "services", "tvs", "notifications", "vod_tracker"])
+        return self.async_show_menu(step_id="init", menu_options=["region", "services", "tvs", "notifications", "prices", "vod_tracker"])
 
     @property
     def _settings(self) -> dict[str, Any]:
@@ -206,6 +209,39 @@ class MediaLibraryOptionsFlow(config_entries.OptionsFlow):
             vol.Required(CONF_NOTIFY_SEASONS, default=True): BooleanSelector(),
             vol.Required(CONF_NOTIFY_TIME, default=DEFAULT_NOTIFY_TIME): TimeSelector(),
         }, user_input)
+
+    async def async_step_prices(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Key for the prices of titles none of the services have."""
+        saved = self.config_entry.options
+        errors = {}
+        if user_input is not None:
+            # The saved key is never sent to the browser, so an empty field means it stays.
+            key = user_input.pop(CONF_PRICES_KEY, "").strip() or saved.get(CONF_PRICES_KEY)
+            if user_input[CONF_PRICES_ENABLED]:
+                errors = await self._check_prices(key)
+            if not errors:
+                return self.async_create_entry(data={**saved, **user_input, **({CONF_PRICES_KEY: key} if key else {})})
+        schema = vol.Schema({
+            vol.Required(CONF_PRICES_ENABLED, default=saved.get(CONF_PRICES_ENABLED, False)): BooleanSelector(),
+            vol.Optional(CONF_PRICES_KEY): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+        })
+        return self.async_show_form(
+            step_id="prices", data_schema=self.add_suggested_values_to_schema(schema, user_input), errors=errors
+        )
+
+    async def _check_prices(self, key: str | None) -> dict[str, str]:
+        """Try the key and return the error to show, if any."""
+        if not key:
+            return {CONF_PRICES_KEY: "key_required"}
+        try:
+            await PriceClient(self.hass, key=key, region=self._settings.get(CONF_REGION, DEFAULT_REGION)).async_check()
+        except PriceAuthError:
+            return {CONF_PRICES_KEY: "prices_invalid_auth"}
+        except PriceCountryError:
+            return {"base": "prices_country"}
+        except PriceError:
+            return {"base": "prices_cannot_connect"}
+        return {}
 
     async def async_step_vod_tracker(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Address and token of a VOD Tracker server."""

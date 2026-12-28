@@ -1,6 +1,7 @@
 import { t } from './i18n.js';
 import { html, nothing } from './lit.js';
-import { types, about, chips, failed, grid, icon, image, longDate, message, waiting } from './parts.js';
+import { grid, viewSwitch } from './cover.js';
+import { types, about, chips, failed, icon, image, longDate, message, waiting } from './parts.js';
 
 const PAGE = 24;
 
@@ -44,7 +45,7 @@ export function personView(app) {
     <section><h2>${t('Filme und Serien')}</h2>
       ${person.titles.length ? html`<div class="filters">
         ${chips(t('Art'), types(), entry.type || 'all', type => set({ type, count: PAGE }))}
-        ${chips(t('Sortierung'), [['known', t('Bekannteste')], ['newest', t('Neueste')]], entry.sort || 'known', sort => set({ sort, count: PAGE }))}</div>` : nothing}
+        ${chips(t('Sortierung'), [['known', t('Bekannteste')], ['newest', t('Neueste')]], entry.sort || 'known', sort => set({ sort, count: PAGE }))}${viewSwitch(app)}</div>` : nothing}
       ${shown.length ? grid(app, shown) : message(t('Keine Titel gefunden.'))}
       ${total > shown.length ? html`<div class="message"><button class="button" @click=${() => set({ count: shown.length + PAGE })}>${t('Mehr anzeigen')}</button></div>` : nothing}
     </section>`;

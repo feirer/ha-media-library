@@ -38,6 +38,7 @@
           "services": "Streaming services",
           "tvs": "TVs and TV mode",
           "notifications": "Notifications",
+          "prices": "Prices",
           "vod_tracker": "VOD Tracker"
         }
       },
@@ -98,8 +99,19 @@
           "notify_time": "Time of the daily check"
         },
         "data_description": {
-          "notify": "Tells you on your phone when a title on your watchlist starts streaming on one of your services.",
-          "notify_seasons": "Tells you when a series you have watched, fully or in part, gets a new season."
+          "notify": "Tells you on your phone when a title you saved, or a season you have neither seen nor own, starts on one of your services. The bell on a title does the same without saving it.",
+          "notify_seasons": "Tells you when a series you have watched, fully or in part, or switched the bell on for gets a new season."
+        }
+      },
+      "prices": {
+        "title": "Prices",
+        "description": "Shows where a title that none of your services have costs the least to rent or buy. This needs a free key of its own: sign up at developers.movieofthenight.com and copy it there. The free plan allows 1,000 requests a month; WatchDB asks once a week for each title you open.",
+        "data": {
+          "prices_enabled": "Show prices",
+          "prices_key": "Key"
+        },
+        "data_description": {
+          "prices_key": "A saved key is not shown; leave empty to keep it."
         }
       },
       "vod_tracker": {
@@ -121,7 +133,11 @@
       "https_required": "Enter an address that starts with https://.",
       "token_required": "Enter the token.",
       "vod_invalid_auth": "VOD Tracker does not accept this token.",
-      "vod_cannot_connect": "VOD Tracker cannot be reached or gave an unexpected answer. Check the address."
+      "vod_cannot_connect": "VOD Tracker cannot be reached or gave an unexpected answer. Check the address.",
+      "key_required": "Enter the key.",
+      "prices_invalid_auth": "This key is not accepted.",
+      "prices_country": "There are no prices for your country.",
+      "prices_cannot_connect": "The prices could not be reached, or this month's requests are used up."
     }
   },
   "services": {
@@ -173,6 +189,10 @@
           "name": "Watched",
           "description": "Whether the title has been watched."
         },
+        "notify": {
+          "name": "Notify",
+          "description": "Tells the person when the title or one of its seasons starts on their services, and about new seasons. Titles on the watchlist are announced anyway."
+        },
         "seasons_add": {
           "name": "Add watched seasons",
           "description": "Numbers of seasons that were watched, such as [1, 2]."
@@ -188,6 +208,10 @@
         "ownership_remove": {
           "name": "Remove ownership",
           "description": "Kinds of ownership to take away. All others stay."
+        },
+        "ownership_seasons": {
+          "name": "Only these seasons",
+          "description": "Limits adding or removing ownership to these seasons, such as [1]. Without it the whole series is meant."
         },
         "tip": {
           "name": "Tip",
@@ -328,34 +352,6 @@
         "reminder_id": {
           "name": "Reminder",
           "description": "The id from the list of reminders."
-        },
-        "person": {
-          "name": "Person",
-          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
-        }
-      }
-    },
-    "amazon_purchases_preview": {
-      "name": "Preview Amazon purchases",
-      "description": "Reads \"Purchases and Rentals.csv\" from the data Amazon sends on request and shows which bought titles would be marked as owned. Changes nothing; the file is deleted right away.",
-      "fields": {
-        "file": {
-          "name": "File",
-          "description": "The CSV file."
-        },
-        "person": {
-          "name": "Person",
-          "description": "Whose library is meant. Leave empty for the user who runs the action. Another person needs administrator rights."
-        }
-      }
-    },
-    "amazon_purchases_import": {
-      "name": "Import Amazon purchases",
-      "description": "Marks the certain titles of the last preview as owned. Unclear ones are never imported.",
-      "fields": {
-        "confirm": {
-          "name": "Confirm",
-          "description": "Has to be on, so nothing is imported by accident."
         },
         "person": {
           "name": "Person",

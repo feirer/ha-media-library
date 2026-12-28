@@ -27,7 +27,7 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 1. Obtain a personal TMDB **v3 API key** from <https://www.themoviedb.org/settings/api>.
 2. Install this repository as a HACS custom integration, or copy `custom_components/media_library` into your `custom_components` folder, then restart Home Assistant. After an update, the page and *Settings → System → Repairs* tell administrators that a restart is needed and offer it.
 3. Add **WatchDB** in *Settings → Devices & services* and enter the key, your country and the language there. The key is checked right away; to replace it later, choose *Reconfigure* in the entry's menu.
-4. Open the integration's options and go through the four groups below.
+4. Open the integration's options and go through the groups below.
 
 | Group | Settings |
 | --- | --- |
@@ -35,8 +35,11 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 | Streaming services | Your services, in the order of the buttons. Shops that only rent or sell are not listed. |
 | TVs and TV mode | Which TVs to use and which one is preselected, the TV mode, the scene or script for movie night, and how each service opens. Rooms come from the areas of the TVs. |
 | Notifications | Saved titles and new seasons, each on or off, and the time of the daily check. |
+| Prices | Optional: shows the lowest price to rent or buy a title none of your services have. Needs a free key from [Movie of the Night](https://developers.movieofthenight.com/), which does not cover every shop; in Austria it compares Prime Video, Apple TV and Rakuten TV. |
 
 To open a service, an LG TV needs the name of its app and an Android TV needs a link. Netflix, Prime Video and Disney+ are filled in. For other services choose the app from the list the LG TV reports while it is on, or enter the link. Without one the service is shown, but without a button.
+
+Posters show Netflix, Apple TV and YouTube with the icons of Home Assistant and other services by name. If you install [Custom brand icons](https://github.com/elax46/custom-brand-icons) with HACS, Prime Video, Disney+, HBO Max and Sky get an icon as well; the page finds it by itself.
 
 The API key is stored by Home Assistant in its configuration entry, never in this repository.
 
@@ -61,9 +64,9 @@ On *Fluvy · Home*, open **Customise** and add it under your own cards.
 
 ## Notifications
 
-Once a day, at 17:00 unless you choose another time, the integration checks every unwatched title on the watchlists. If a title had none of your services at the last check and now has one, its owner gets a push message on every phone with the Home Assistant app signed in as that user. Without a phone it appears in Home Assistant's own notifications. The first check only takes stock.
+Once a day, at 17:00 unless you choose another time under *Notifications* in the settings, the integration checks every title you wait for: unwatched ones on the watchlist and those with the bell (*Notify me*) switched on. If a title had none of your services at the last check and now has one, its owner gets a push message on every phone with the Home Assistant app signed in as that user. For series this also works by season: with seasons 1 to 3 watched you hear about season 4 as soon as it arrives, but not about seasons you have seen or own. Without a phone it appears in Home Assistant's own notifications. The first check only takes stock.
 
-The same check looks at every series you have watched, fully or in part, and tells you when a new season is out. It goes by TMDB's release date, so the season can reach your service later.
+The same check looks at every series you have watched, fully or in part, or switched the bell on for, and tells you when a new season is out. It goes by TMDB's release date, so the season can reach your service later.
 
 For automations, the event `media_library_available` carries `user_id`, `media_type`, `tmdb_id`, `title`, `services` and `url`.
 
@@ -75,11 +78,10 @@ An assistant with access to Home Assistant, or an automation, can work with a li
 | --- | --- |
 | `media_library.search` | Finds titles by name (`query`) and returns their TMDB numbers, your services and what is saved about them. `rating` is TMDB's, `user_rating` your own: `down`, `neutral`, `up` or `double_up`. |
 | `media_library.get_titles` | Returns a `list`: `watchlist`, `watched`, `owned` or `tips`. |
-| `media_library.update_title` | Sets `watchlist` or `watched`, adds or removes seasons (`seasons_add`, `seasons_remove`) and ownership (`ownership_add`, `ownership_remove`), or leaves a `tip`. |
+| `media_library.update_title` | Sets `watchlist`, `watched` or `notify`, adds or removes seasons (`seasons_add`, `seasons_remove`) and ownership (`ownership_add`, `ownership_remove`), or leaves a `tip`. |
 | `media_library.add_recommendation`, `remove_recommendation` | Leaves a tip with a `reason` and who it is `from`, or takes it away. |
 | `media_library.add_reminder` | Reminds of a title at `remind_at`, with an optional `note`. |
 | `media_library.list_reminders`, `complete_reminder`, `remove_reminder` | Lists reminders with their ids, marks one as done or deletes it by `reminder_id`. |
-| `media_library.amazon_purchases_preview`, `amazon_purchases_import` | See [Amazon purchases](#amazon-purchases-one-time-import). |
 
 Titles are named by `media_type` (`movie` or `tv`) and `tmdb_id` from the search. Only what is given changes, and running an action twice changes nothing more; `changed` in the answer lists what did. Without `person` the library of the user who runs the action is used. With `person: person.name` it is that person's; only administrators and automations may do that. None of these actions starts anything on a TV.
 
@@ -92,7 +94,7 @@ data:
   person: person.patrick
 ```
 
-Ownership is `blu_ray`, `amazon_digital` or `other`, or the label the answers show. Seasons have to be released; when all are ticked, the series counts as watched.
+Ownership is `blu_ray`, `amazon_digital` or `other`, or the label the answers show. For a series, `ownership_seasons: [1]` adds or removes it only for those seasons; without it the whole series is meant. Seasons have to be released; when all are ticked, the series counts as watched.
 
 ```yaml
 action: media_library.add_recommendation
@@ -118,16 +120,6 @@ data:
 
 At that time a notification appears in Home Assistant and on the person's phones with the app, and the event `media_library_reminder` carries `user_id`, `media_type`, `tmdb_id`, `title` and `note`. Reminders survive a restart; one that was missed follows after the start. Notifications in Home Assistant itself are visible to all its users.
 
-### Amazon purchases (one-time import)
-
-Amazon has no interface for bought movies and series. WatchDB can read the list from the data Amazon sends on request in its privacy settings: `Purchases and Rentals.csv` in the Prime Video folder. This is a manual one-time import, nothing is ever fetched from Amazon.
-
-1. Under *Developer tools → Actions* choose `media_library.amazon_purchases_preview`, upload the file and run it. An assistant sends the file to `/api/file_upload` of Home Assistant and passes the `file_id` as `file`.
-2. Read the answer. `importable` titles are certain. `ambiguous` ones come with candidates and are never imported; add them with `update_title` and `ownership_add`.
-3. Run `media_library.amazon_purchases_import` with `confirm: true`. It imports exactly what the last preview showed; a restart or changed settings discard the preview.
-
-Rentals, refunds and deleted purchases are left out, and a season listed with all its episodes counts once. A title is certain if exactly one at TMDB has that name and was out when you bought it. Ownership is kept per title: a series counts as owned with a single season, the preview names the seasons. Home Assistant deletes the file as soon as it is read. Order numbers are neither stored nor returned.
-
 ## VOD Tracker (optional)
 
 If you run your own VOD Tracker server, WatchDB can import finished movies and seasons from its playback history. It is off by default, shows a preview first and keeps every mark you made. The start page then also shows what you started and watched last. Setup, rules and limits are described in [docs/VOD-TRACKER.md](docs/VOD-TRACKER.md).
@@ -137,6 +129,7 @@ If you run your own VOD Tracker server, WatchDB can import finished movies and s
 - Search terms and title numbers go from Home Assistant to TMDB, together with your API key.
 - Your browser loads pictures directly from TMDB, and a trailer from YouTube only after you press *Trailer*.
 - Watchlist, watched state and ownership stay in Home Assistant.
+- With prices enabled, the TMDB number of a title you open and your country go to Movie of the Night, once a week per title and only if none of your services have it.
 - With VOD Tracker enabled, Home Assistant reads the history from your server when an administrator opens the start page or the history, or when you run one of its actions, and sends nothing but the token.
 
 ## Credits
