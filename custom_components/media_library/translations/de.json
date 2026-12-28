@@ -38,7 +38,7 @@
           "services": "Streaming-Dienste",
           "tvs": "Fernseher und TV-Modus",
           "notifications": "Benachrichtigungen",
-          "prices": "Preise",
+          "prices": "Preise und Titel-Links",
           "vod_tracker": "VOD Tracker"
         }
       },
@@ -104,10 +104,10 @@
         }
       },
       "prices": {
-        "title": "Preise",
-        "description": "Zeigt bei Titeln, die keiner deiner Dienste hat, wo Leihen und Kaufen am wenigsten kostet. Dafür brauchst du einen eigenen kostenlosen Schlüssel: Melde dich auf developers.movieofthenight.com an und kopiere ihn dort. Kostenlos sind 1.000 Abfragen im Monat; WatchDB fragt je geöffnetem Titel einmal pro Woche.",
+        "title": "Preise und Titel-Links",
+        "description": "Zeigt bei Titeln, die keiner deiner Dienste hat, wo Leihen und Kaufen am wenigsten kostet, und öffnet auf einem Android TV den Titel selbst statt nur der App (Netflix, Prime Video und Disney+). Dafür brauchst du einen eigenen kostenlosen Schlüssel: Melde dich auf developers.movieofthenight.com an und kopiere ihn dort. Kostenlos sind 1.000 Abfragen im Monat; WatchDB fragt je geöffnetem Titel einmal pro Woche.",
         "data": {
-          "prices_enabled": "Preise anzeigen",
+          "prices_enabled": "Preise anzeigen und Titel direkt öffnen",
           "prices_key": "Schlüssel"
         },
         "data_description": {

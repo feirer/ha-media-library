@@ -35,9 +35,16 @@ TMDB is used only for catalogue metadata and provider availability. Personal own
 | Streaming services | Your services, in the order of the buttons. Shops that only rent or sell are not listed. |
 | TVs and TV mode | Which TVs to use and which one is preselected, the TV mode, the scene or script for movie night, and how each service opens. Rooms come from the areas of the TVs. |
 | Notifications | Saved titles and new seasons, each on or off, and the time of the daily check. |
-| Prices | Optional: shows the lowest price to rent or buy a title none of your services have. Needs a free key from [Movie of the Night](https://developers.movieofthenight.com/), which does not cover every shop; in Austria it compares Prime Video, Apple TV and Rakuten TV. |
+| Prices and title links | Optional: shows the lowest price to rent or buy a title none of your services have, and opens titles directly on an Android TV (see below). Needs a free key from [Movie of the Night](https://developers.movieofthenight.com/), which does not cover every shop; in Austria it compares Prime Video, Apple TV and Rakuten TV. |
 
 To open a service, an LG TV needs the name of its app and an Android TV needs a link. Netflix, Prime Video and Disney+ are filled in. For other services choose the app from the list the LG TV reports while it is on, or enter the link. Without one the service is shown, but without a button.
+
+On an Android TV or Google TV, a click can open the title itself at Netflix, Prime Video and Disney+ instead of only the app. This needs the key under *Prices and title links*: TMDB has no such links, Movie of the Night does, for your country. The button on a title's page says what will happen: *Title on Netflix* or *Netflix app*. Things to know:
+
+- Without a key, without a link for the title, or if the answer takes longer than four seconds, the app opens as before. Links that lead to renting, buying or an add-on channel are not used.
+- For Netflix this is the form the documentation of Android TV Remote asks for. For Prime Video and Disney+ it only documents the link to the app; if their app does not follow the link to the title, it shows its start page.
+- What opens is the page of the title. Depending on the app, a profile has to be chosen first.
+- LG TVs and the browser work as before.
 
 Posters show Netflix, Apple TV and YouTube with the icons of Home Assistant and other services by name. If you install [Custom brand icons](https://github.com/elax46/custom-brand-icons) with HACS, Prime Video, Disney+, HBO Max and Sky get an icon as well; the page finds it by itself.
 

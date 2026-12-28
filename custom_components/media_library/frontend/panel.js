@@ -228,7 +228,7 @@ class MediaLibraryPanel extends MediaLibraryApp {
       </header>
       <main tabindex="-1">${this._update()}${(views[view] || homeView)(this, view, id)}</main>
       <footer><a href="https://www.themoviedb.org" target="_blank" rel="noopener"><img src="/media_library/tmdb.svg" alt="TMDB"></a>
-        <p>${t('Filmdaten und Bilder von TMDB, Verfügbarkeit von')} <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.${this.config.prices ? html` ${t('Preise von')} <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>.` : nothing}
+        <p>${t('Filmdaten und Bilder von TMDB, Verfügbarkeit von')} <a href="https://www.justwatch.com" target="_blank" rel="noopener">JustWatch</a>.${this.config.prices ? html` ${t('Preise und Titel-Links von')} <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>.` : nothing}
           <span lang="en">This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p></footer>
       ${openCard(this)}
       ${this.trailer ? html`<dialog id="trailer" aria-label="Trailer" @close=${() => { this.trailer = null; this.requestUpdate(); }}>

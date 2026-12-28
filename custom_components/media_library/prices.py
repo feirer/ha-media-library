@@ -1,4 +1,4 @@
-"""Lowest prices to rent or buy a title, from the Streaming Availability API by Movie of the Night (optional)."""
+"""Lowest prices of a title and links that open it at a service, from the Streaming Availability API by Movie of the Night (optional)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from typing import Any
 from aiohttp import ClientError, ClientResponseError, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .const import TITLE_LINKS
 
 _BASE = "https://api.movieofthenight.com/v4"
 _TIMEOUT = ClientTimeout(total=15)
@@ -67,6 +69,14 @@ class PriceClient:
 
     async def async_prices(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
         """Return the lowest prices of a title and, for a series, of each season that is sold as a whole."""
+        return (await self._title(media_type, tmdb_id))["prices"]
+
+    async def async_links(self, media_type: str, tmdb_id: int) -> dict[str, str]:
+        """Return the links that open a title at the services it is included in, by TMDB service name."""
+        return (await self._title(media_type, tmdb_id))["links"]
+
+    async def _title(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
+        """Return prices and links, which come with the same answer."""
         key = media_type, tmdb_id
         async with self._lock:
             hit = self._cache.get(key)
@@ -82,8 +92,20 @@ class PriceClient:
                 number = re.fullmatch(r"season[ _](\d+)(?:\.0)?", season.get("title", ""), re.IGNORECASE)
                 if number or len(seasons) == 1:
                     prices["seasons"][int(number[1]) if number else 1] = self._lowest(season)
-            self._cache[key] = (monotonic(), prices)
-            return prices
+            result = {"prices": prices, "links": self._links(show)}
+            self._cache[key] = (monotonic(), result)
+            return result
+
+    def _links(self, show: dict[str, Any]) -> dict[str, str]:
+        links: dict[str, str] = {}
+        for option in (show.get("streamingOptions") or {}).get(self._region, []):
+            # What is rented, bought or part of an add-on has a page of its own that offers to pay.
+            if option.get("type") not in ("subscription", "free"):
+                continue
+            for name, (service, form, extra) in TITLE_LINKS.items():
+                if option["service"].get("id") == service and re.fullmatch(form, option.get("link") or ""):
+                    links.setdefault(name, option["link"] + extra)
+        return links
 
     def _lowest(self, item: dict[str, Any]) -> dict[str, dict[str, Any]]:
         """Return the cheapest offer to rent and to buy, in any quality."""

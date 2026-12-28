@@ -340,9 +340,9 @@ async def test_options_change_services_and_tvs(hass, hass_client, aioclient_mock
     assert hass.data["frontend_panels"]["film-serien"].sidebar_title == "WatchDB"
     config = await (await (await hass_client()).get("/api/media_library/config")).json()
     assert config["services"] == [
-        {"name": "Netflix", "label": "Netflix", "app": "Netflix", "link": "netflix://"},
-        {"name": "Joyn", "label": "Joyn", "app": "Joyn TV", "link": None},
-        {"name": "WOW", "label": "WOW", "app": None, "link": None},
+        {"name": "Netflix", "label": "Netflix", "app": "Netflix", "link": "netflix://", "titles": True},
+        {"name": "Joyn", "label": "Joyn", "app": "Joyn TV", "link": None, "titles": False},
+        {"name": "WOW", "label": "WOW", "app": None, "link": None, "titles": False},
     ]
     assert config["tvs"] == [{"entity_id": "media_player.tv", "name": "Wohnzimmer", "platform": None, "movie_night": None}]
     assert config["genres"] == {"movie": ["Drama"], "tv": ["Drama"]}

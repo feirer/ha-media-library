@@ -71,3 +71,37 @@ async def test_the_key_is_checked_and_never_shown(hass, aioclient_mock, status, 
     assert entry.options == {**before, "prices_enabled": True, "prices_key": KEY}
     await save(prices_enabled=False)
     assert entry.options == {**before, "prices_enabled": False, "prices_key": KEY}
+
+
+async def test_links_open_included_titles_only(hass, hass_client, aioclient_mock):
+    await _setup(hass, options={"prices_enabled": True, "prices_key": KEY})
+    prime = "https://app.primevideo.com/detail?gti=amzn1.dv.gti.0a1b2c3d-0000-1111-2222-333344445555"
+
+    def option(kind, service, link):
+        return {"type": kind, "service": {"id": service, "name": service}, "link": link}
+
+    aioclient_mock.get(f"{PRICES}/shows/movie/1", json={"streamingOptions": {"de": [option("subscription", "disney", "https://www.disneyplus.com/browse/entity-1")], "at": [
+        option("rent", "prime", prime + "-rent"), option("addon", "prime", prime + "-addon"),
+        option("subscription", "netflix", "https://www.netflix.com/title/123"), option("subscription", "prime", prime),
+        option("subscription", "apple", "https://tv.apple.com/at/movie/x"),
+    ]}})
+    aioclient_mock.get(f"{PRICES}/shows/movie/2", json={"streamingOptions": {"at": [
+        option("subscription", "netflix", "https://evil.example.com/title/123"), option("subscription", "prime", None),
+    ]}})
+    aioclient_mock.get(f"{PRICES}/shows/movie/3", status=429, text=KEY)
+    client = await hass_client()
+    links = await (await client.get("/api/media_library/links/movie/1")).json()
+    assert links == {"Netflix": "https://www.netflix.com/title/123?source=30", "Amazon Prime Video": prime}
+    # Prices come with the same answer, so they cost no further request.
+    calls = aioclient_mock.call_count
+    assert (await client.get("/api/media_library/prices/movie/1")).status == 200
+    assert aioclient_mock.call_count == calls
+    assert await (await client.get("/api/media_library/links/movie/2")).json() == {}
+    failed = await client.get("/api/media_library/links/movie/3")
+    assert failed.status == 502 and KEY not in await failed.text()
+
+
+async def test_links_are_off_without_a_key(hass, hass_client, aioclient_mock):
+    await _setup(hass)
+    assert (await (await hass_client()).get("/api/media_library/links/movie/1")).status == 404
+    assert not aioclient_mock.mock_calls

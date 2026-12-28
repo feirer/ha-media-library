@@ -500,6 +500,21 @@ class MediaLibraryPricesView(_View):
             raise web.HTTPBadGateway(text=str(err)) from err
 
 
+class MediaLibraryLinksView(_View):
+    """Links that open a title at the services, if a key for them is set up."""
+
+    url = r"/api/media_library/links/{media_type:movie|tv}/{tmdb_id:\d+}"
+    name = "api:media_library:links"
+
+    async def get(self, request: web.Request, media_type: str, tmdb_id: str) -> web.Response:
+        if not (client := _entry_data(request.app["hass"])["prices"]):
+            raise web.HTTPNotFound(text="Title links are turned off")
+        try:
+            return self.json(await client.async_links(media_type, int(tmdb_id)))
+        except PriceError as err:
+            raise web.HTTPBadGateway(text=str(err)) from err
+
+
 class MediaLibraryPersonView(_View):
     """A person with their films and series, best known first."""
 
@@ -622,6 +637,7 @@ def async_register_views(hass: HomeAssistant) -> None:
         MediaLibraryItemView,
         MediaLibraryItemsView,
         MediaLibraryPersonView,
+        MediaLibraryLinksView,
         MediaLibraryPricesView,
         MediaLibrarySeasonsView,
         MediaLibraryHistoryView,

@@ -38,7 +38,7 @@
           "services": "Streaming services",
           "tvs": "TVs and TV mode",
           "notifications": "Notifications",
-          "prices": "Prices",
+          "prices": "Prices and title links",
           "vod_tracker": "VOD Tracker"
         }
       },
@@ -104,10 +104,10 @@
         }
       },
       "prices": {
-        "title": "Prices",
-        "description": "Shows where a title that none of your services have costs the least to rent or buy. This needs a free key of its own: sign up at developers.movieofthenight.com and copy it there. The free plan allows 1,000 requests a month; WatchDB asks once a week for each title you open.",
+        "title": "Prices and title links",
+        "description": "Shows where a title that none of your services have costs the least to rent or buy, and on an Android TV opens the title itself instead of only the app (Netflix, Prime Video and Disney+). This needs a free key of its own: sign up at developers.movieofthenight.com and copy it there. The free plan allows 1,000 requests a month; WatchDB asks once a week for each title you open.",
         "data": {
-          "prices_enabled": "Show prices",
+          "prices_enabled": "Show prices and open titles directly",
           "prices_key": "Key"
         },
         "data_description": {

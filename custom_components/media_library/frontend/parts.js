@@ -112,6 +112,13 @@ export const stage = (item, content) => html`<div class="stage ${item.backdrop_p
   ${item.backdrop_path ? html`<img class="backdrop" src=${image(item.backdrop_path, 'w1280')} alt="">` : nothing}
   <div class="onstage">${content}</div></div>`;
 
+/** What a click opens on Android TV, the title or only the app, as soon as that is known. */
+export function opensLabel(app, item, service, tv) {
+  if (tv.platform !== 'androidtv_remote') return service.label;
+  const link = app.titleLink(service, item);
+  return link ? t('Titel auf {0}', service.label) : link === null ? t('{0}-App', service.label) : service.label;
+}
+
 /** Buttons that open the title's service on the chosen TV or in the browser; compact shows only the first service. */
 export function watchButtons(app, item, compact) {
   const services = app.config.services.filter(service => app.servicesOf(item).includes(service.name));
@@ -119,18 +126,21 @@ export function watchButtons(app, item, compact) {
   const tv = app.target;
   // The card has no room for it; on a disc of your own it only starts the scene.
   const movieNight = service => tv?.movie_night && (!compact || app.screen)
-    ? html`<button class="button" @click=${() => app.movieNight(tv, service)}>${icon('sofa')}${t('Filmabend')}</button>` : nothing;
+    ? html`<button class="button" @click=${() => app.movieNight(tv, service, item)}>${icon('sofa')}${t('Filmabend')}</button>` : nothing;
   if (!services.length) return owned.length
     ? html`<span class="hint">${t('In deinem Besitz: {0}', owned.join(', '))}</span>${movieNight()}`
     : html`<span class="hint">${t('Derzeit bei keinem deiner Dienste')}</span>`;
   const names = list => list.map(service => service.label).join(', ');
   const openable = tv ? services.filter(service => app.canOpen(service, tv)).slice(0, compact ? 1 : undefined) : [];
   const others = compact && openable.length ? [] : services.filter(service => !openable.includes(service) && !(tv && app.canOpen(service, tv)));
+  // Only here a title is large enough to ask for its links before the click; the requests are limited.
+  if (!compact && tv?.platform === 'androidtv_remote' && app.config.prices && openable.some(service => service.titles) && !app.store[`links/${item.media_type}/${item.id}`]) app.loadLinks(item);
+  const named = service => app.screen ? t('{0} öffnen', opensLabel(app, item, service, tv)) : `${opensLabel(app, item, service, tv)} · ${tv.name}`;
   let buttons;
   if (!tv) buttons = item.watch_link && !app.screen
     ? html`<a class="button main" href=${item.watch_link} target="_blank" rel="noopener">${icon('open-in-new')}${t('{0} im Browser', names(services))}</a>`
     : html`<span class="hint">${names(services)}</span>`;
-  else buttons = html`${openable.map((service, i) => html`<button class="button ${i ? '' : 'main'}" @click=${() => app.launch(service, tv)}>${icon('play')}${app.screen ? t('{0} öffnen', service.label) : `${service.label} · ${tv.name}`}</button>`)}
+  else buttons = html`${openable.map((service, i) => html`<button class="button ${i ? '' : 'main'}" @click=${() => app.launch(service, tv, item)}>${icon('play')}${named(service)}</button>`)}
     ${others.length ? html`<span class="hint">${names(others)}</span>` : nothing}`;
   return html`${buttons}${openable.length ? movieNight(openable[0]) : nothing}${app.config.tvs.length && !compact && !app.screen ? html`<select class="button" aria-label=${t('Öffnen auf')} @change=${e => app.setTarget(e.target.value)}>
     ${app.config.tvs.map(t => html`<option value=${t.entity_id} ?selected=${t === tv}>${t.name}</option>`)}
@@ -142,7 +152,7 @@ export function playButton(app, item) {
   const services = app.config.services.filter(service => app.servicesOf(item).includes(service.name));
   const tv = app.target;
   const service = tv && services.find(service => app.canOpen(service, tv));
-  if (service) return html`<button class="button main" title="${service.label} · ${tv.name}" aria-label="${service.label} · ${tv.name}" @click=${() => app.launch(service, tv)}>${icon('play')}${service.label}</button>`;
+  if (service) return html`<button class="button main" title="${service.label} · ${tv.name}" aria-label="${service.label} · ${tv.name}" @click=${() => app.launch(service, tv, item)}>${icon('play')}${service.label}</button>`;
   return !tv && services.length && item.watch_link ? html`<a class="button main" href=${item.watch_link} target="_blank" rel="noopener">${icon('open-in-new')}${services[0].label}</a>` : nothing;
 }
 

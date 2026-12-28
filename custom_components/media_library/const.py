@@ -49,6 +49,14 @@ KNOWN_SERVICES: Final[dict[str, dict[str, str]]] = {
     "YouTube": {"link": "https://www.youtube.com"},
     "YouTube Premium": {"lg": "YouTube", "link": "https://www.youtube.com"},
 }
+# Links that open one title on Android TV: the service's id at Movie of the Night, the only form of link that is
+# passed on, and what to add. Anything else falls back to the link above.
+TITLE_LINKS: Final[dict[str, tuple[str, str, str]]] = {
+    # Without source=30 the Netflix app ignores the title, says the documentation of Android TV Remote.
+    "Netflix": ("netflix", r"https://www\.netflix\.com/title/\d+", "?source=30"),
+    "Amazon Prime Video": ("prime", r"https://app\.primevideo\.com/detail\?gti=amzn1\.dv\.gti\.[0-9a-f-]+", ""),
+    "Disney Plus": ("disney", r"https://www\.disneyplus\.com/browse/entity-[0-9a-f-]+", ""),
+}
 DEFAULT_SERVICES: Final = ("Netflix", "Amazon Prime Video", "Disney Plus")
 # Languages offered for titles and descriptions; TMDB has more.
 LANGUAGES: Final = ["cs", "de", "en", "es", "fr", "hr", "hu", "it", "nl", "pl", "pt", "sk", "sl", "tr"]

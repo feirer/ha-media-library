@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_ANDROID_LINKS, CONF_LG_APPS, KNOWN_SERVICES
+from .const import CONF_ANDROID_LINKS, CONF_LG_APPS, KNOWN_SERVICES, TITLE_LINKS
 
 
 def service_label(name: str) -> str:
@@ -24,7 +24,7 @@ def lg_sources(hass: HomeAssistant) -> list[str]:
     return sorted(sources, key=str.casefold)
 
 
-def service_info(hass: HomeAssistant, settings: dict[str, Any], name: str) -> dict[str, str | None]:
+def service_info(hass: HomeAssistant, settings: dict[str, Any], name: str) -> dict[str, str | bool | None]:
     """Return what the page needs to show a service and to open it."""
     known, label = KNOWN_SERVICES.get(name, {}), service_label(name)
     same_name = next((s for s in lg_sources(hass) if s.casefold() in (name.casefold(), label.casefold())), None)
@@ -33,4 +33,5 @@ def service_info(hass: HomeAssistant, settings: dict[str, Any], name: str) -> di
         "label": label,
         "app": settings.get(CONF_LG_APPS, {}).get(name) or known.get("lg") or same_name,
         "link": settings.get(CONF_ANDROID_LINKS, {}).get(name) or known.get("link"),
+        "titles": name in TITLE_LINKS,
     }

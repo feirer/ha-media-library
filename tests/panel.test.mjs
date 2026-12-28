@@ -13,8 +13,8 @@ const { ENGLISH, locale, setLanguage, t } = await import(`${base}i18n.js`);
 const { nextBox } = await import(`${base}remote.js`);
 const { select } = await import(`${base}library.js`);
 const { age, lifeFacts, selectTitles } = await import(`${base}person.js`);
-const { airedSeasons, dayOf, duration, elsewhere, facts, ownSeason, ownedAs, ownedShort, serviceIcon } = await import(`${base}parts.js`);
-const { undoOf } = await import(`${base}app.js`);
+const { airedSeasons, dayOf, duration, elsewhere, facts, ownSeason, ownedAs, opensLabel, ownedShort, serviceIcon } = await import(`${base}parts.js`);
+const { MediaLibraryApp, undoOf } = await import(`${base}app.js`);
 setLanguage('de');
 
 test('the choice for tonight only counts for the same day', () => {
@@ -186,4 +186,60 @@ test('the start page shows each started title once', () => {
   });
   assert.deepEqual(found.started.map(i => [i.id, i.ended_at]), [[2, '2026-12-04'], [1, '2026-12-03']]);
   assert.deepEqual(found.played.map(i => i.id), [1]);
+});
+
+// The page without a browser: what it asks our API for and which actions it calls.
+function onTv(links, { platform = 'androidtv_remote', prices = true } = {}) {
+  const tv = { entity_id: 'media_player.tv', name: 'TV', platform };
+  const app = Object.create(MediaLibraryApp.prototype);
+  const log = { asked: [], played: [], said: [] };
+  Object.assign(app, {
+    store: { config: { value: { services: [], tvs: [tv], prices } } }, _links: new Map(), requestUpdate() {}, notify: text => log.said.push(text),
+    api: async path => { log.asked.push(path); if (!links) throw new Error('502'); return links; },
+  });
+  app._hass = { states: { 'media_player.tv': { state: 'on' } }, callService: async (domain, action, data) => { log.played.push([action, data.media_content_id || data.source]); } };
+  return { app, tv, log };
+}
+const NETFLIX = { name: 'Netflix', label: 'Netflix', app: 'Netflix', link: 'netflix://', titles: true };
+const DUNE = { media_type: 'movie', id: 1, title: 'Dune' };
+const TITLE = 'https://www.netflix.com/title/123?source=30';
+
+test('Android TV opens the title if there is a link to it, and asks for it once', async () => {
+  const { app, tv, log } = onTv({ Netflix: TITLE });
+  assert.equal(opensLabel(app, DUNE, NETFLIX, tv), 'Netflix');
+  await Promise.all([app.loadLinks(DUNE), app.launch(NETFLIX, tv, DUNE)]);
+  assert.deepEqual([log.played, log.asked], [[['play_media', TITLE]], ['links/movie/1']]);
+  assert.deepEqual([opensLabel(app, DUNE, NETFLIX, tv), log.said], ['Titel auf Netflix', ['Dune · Netflix wird geöffnet: TV']]);
+});
+
+test('without a link to the title the app opens as before', async () => {
+  for (const [links, options] of [[{}, {}], [null, {}], [{ Netflix: TITLE }, { prices: false }]]) {
+    const { app, tv, log } = onTv(links, options);
+    await app.launch(NETFLIX, tv, DUNE);
+    assert.deepEqual([log.played, opensLabel(app, DUNE, NETFLIX, tv)], [[['play_media', 'netflix://']], 'Netflix-App']);
+  }
+});
+
+test('a slow answer does not keep the app from opening', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { app, tv, log } = onTv({});
+  app.api = () => new Promise(() => {});
+  const opened = app.launch(NETFLIX, tv, DUNE);
+  t.mock.timers.tick(4000);
+  await opened;
+  assert.deepEqual(log.played, [['play_media', 'netflix://']]);
+});
+
+test('a service without any link is not sent to the TV', async () => {
+  const { app, tv, log } = onTv({});
+  const unknown = { name: 'Joyn', label: 'Joyn', app: null, link: null, titles: false };
+  assert.equal(app.canOpen(unknown, tv), false);
+  await app.launch(unknown, tv, DUNE);
+  assert.deepEqual([log.played, log.asked, log.said], [[], [], ['Joyn konnte nicht geöffnet werden: TV']]);
+});
+
+test('LG TVs still get the app and no links are asked for', async () => {
+  const { app, tv, log } = onTv({ Netflix: TITLE }, { platform: 'webostv' });
+  await app.launch(NETFLIX, tv, DUNE);
+  assert.deepEqual([log.played, log.asked, opensLabel(app, DUNE, NETFLIX, tv)], [[['select_source', 'Netflix']], [], 'Netflix']);
 });
